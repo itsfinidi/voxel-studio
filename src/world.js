@@ -6,7 +6,7 @@
 
 import { VoxelMeshBuilder, WebGLVoxelEngine } from './webgl-voxel.js';
 import { CITY_LIST, CITY_MAP, MIX_PRESETS, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
-import { STYLES, sampleTimeOfDay } from './styles.js';
+import { STYLES, RETRO_STYLE_IDS, sampleTimeOfDay } from './styles.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -60,7 +60,48 @@ export class ModularCityWorld {
     this.camPitch = 0.60;
     this.lastCamera = { yaw: Math.PI * 0.25, pitch: 0.60, target: [0, 0, 1.35], orthoHalfH: 17.6, perspective: false };
 
-    this.loadCity('zaragoza');
+    this.loadCity('segovia');
+  }
+
+  /**
+   * Interpola suavemente un Vuelo Guiado en Dron (Tour cinematográfico) entre monumentos de cada ciudad.
+   */
+  _sampleDroneTour(city, time, isMega4) {
+    const defaultTour = isMega4
+      ? [
+          { target: [-6.0, -6.0, 3.4], dist: 24.5, yaw: 0.45, pitch: 0.30 },
+          { target: [ 6.0, -6.0, 3.8], dist: 23.0, yaw: 1.25, pitch: 0.28 },
+          { target: [ 6.0,  6.0, 3.6], dist: 24.0, yaw: 2.05, pitch: 0.32 },
+          { target: [-6.0,  6.0, 3.4], dist: 25.0, yaw: 2.85, pitch: 0.28 },
+        ]
+      : [
+          { target: [0.0, 0.0, 3.2], dist: 16.5, yaw: 0.52, pitch: 0.26 },
+          { target: [-10.0, 8.0, 3.6], dist: 18.0, yaw: 1.32, pitch: 0.30 },
+          { target: [10.0, 6.0, 3.0], dist: 17.5, yaw: 2.18, pitch: 0.28 },
+          { target: [0.0, -10.0, 3.2], dist: 18.5, yaw: 3.05, pitch: 0.32 },
+        ];
+    const pts = (!isMega4 && city?.droneTour?.length) ? city.droneTour : defaultTour;
+    const segDur = 4.6;
+    const total = pts.length;
+    const raw = (time / segDur) % total;
+    const idx = Math.floor(raw);
+    const nextIdx = (idx + 1) % total;
+    const u = smoothstep(raw - idx);
+    const a = pts[idx], b = pts[nextIdx];
+    // Ángulo continuo más corto en yaw
+    let dyaw = b.yaw - a.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    return {
+      target: [
+        lerp(a.target[0], b.target[0], u),
+        lerp(a.target[1], b.target[1], u),
+        lerp(a.target[2], b.target[2], u),
+      ],
+      dist: lerp(a.dist, b.dist, u),
+      yaw: a.yaw + dyaw * u,
+      pitch: lerp(a.pitch, b.pitch, u),
+    };
   }
 
   _getOrBuildCity(cityId) {
@@ -324,150 +365,159 @@ export class ModularCityWorld {
   }
 
   /**
-   * REEL v5.0 (30,0 s): Mapa de España (10 ciudades) + Santiago 3×3 + Zaragoza 3×3 + Modo Dron 3D Real!
+   * REEL v6.0 (30,0 s): Mapa 14 Ciudades + Segovia + Córdoba + Palma + Tenerife + Tormenta + Paletas Retro + Mega 4×4!
    */
   getReelState(reelTime) {
     const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    /* ==================== ACTO 0: MAPA DE ESPAÑA INTERACTIVO (0.0 – 2.7 s) ==================== */
-    if (t < 2.7) {
+    /* ==================== ACTO 0: MAPA DE ESPAÑA 14 CIUDADES (0.0 – 2.6 s) ==================== */
+    if (t < 2.6) {
       const mapProgress = clamp(t / 1.85, 0, 1);
-      const activePin = t > 2.15 ? 'santiago' : (t > 1.75 ? 'zaragoza' : null);
+      const activePin = t > 2.25 ? 'tenerife' : t > 1.95 ? 'palma' : t > 1.65 ? 'cordoba' : t > 1.35 ? 'segovia' : null;
       return {
         mapIntro: true,
         mapProgress,
         mapActiveCity: activePin,
-        cityId: 'santiago', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.4, weather: 'clear', fireworks: false,
-        target: [0, 0, 1.8], halfH: 7.4, yaw: baseYaw, pitch: 0.56, perspective: false,
+        cityId: 'segovia', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.6, weather: 'clear', fireworks: false,
+        target: [0, 0, 2.2], halfH: 7.4, yaw: baseYaw, pitch: 0.56, perspective: false,
         caption: null, endCard: false,
       };
     }
 
-    /* ==================== ACTO 1: SANTIAGO DE COMPOSTELA 3×3 (2.7 – 11.4 s) ==================== */
-    if (t < 3.8) {
-      const u = smoothstep((t - 2.7) / 1.1);
-      return {
-        cityId: 'santiago', assemble: 0.0, gap: 0.0, styleId: 'sol-agosto', todHour: 15.8, weather: 'clear', fireworks: false,
-        target: [0.0, 0.2, 2.2], halfH: lerp(6.9, 7.6, u), yaw: baseYaw - 0.08 + u * 0.08, pitch: 0.54, perspective: false,
-        caption: 'SANTIAGO DE COMPOSTELA · HIGH-DETAIL OBRADOIRO', endCard: false,
-      };
-    }
-    if (t < 6.7) {
-      const u = (t - 3.8) / 2.9;
+    /* ==================== ACTO 1: SEGOVIA 3×3 (2.6 – 7.4 s) ==================== */
+    if (t < 4.9) {
+      const u = (t - 2.6) / 2.3;
       const eu = smoothstep(u);
       return {
-        cityId: 'santiago', assemble: clamp(u * 1.08, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: lerp(15.8, 17.2, eu), weather: 'clear', fireworks: false,
-        target: [0, lerp(0.2, 0.0, eu), lerp(2.2, 1.45, eu)], halfH: lerp(7.6, 17.6, eu),
-        yaw: baseYaw + Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.54, 0.58, eu), perspective: false,
-        caption: null, endCard: false,
+        cityId: 'segovia', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(16.8, 18.2, eu), weather: 'clear', fireworks: false,
+        target: [0, 0, lerp(2.8, 1.5, eu)], halfH: lerp(7.4, 17.6, eu),
+        yaw: baseYaw - 0.08 + eu * 0.14, pitch: lerp(0.50, 0.58, eu), perspective: false,
+        caption: 'SEGOVIA · ROMAN AQUEDUCT & FAIRYTALE ALCÁZAR', endCard: false,
       };
     }
-    if (t < 9.1) {
-      const u = (t - 6.7) / 2.4;
+    if (t < 7.4) {
+      const u = (t - 4.9) / 2.5;
       const eu = smoothstep(u);
       return {
-        cityId: 'santiago', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.2, 18.4, eu), weather: 'clear', fireworks: false,
-        target: [lerp(-6.5, 8.2, eu), lerp(1.5, -5.2, eu), 1.8], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.08 + eu * 0.20, pitch: 0.48, perspective: false,
-        caption: 'CAMINO PILGRIMS · STAIRCASES · MERCADO DE ABASTOS', endCard: false,
-      };
-    }
-    if (t < 11.4) {
-      const u = (t - 9.1) / 2.3;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'santiago', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(18.6, 21.6, eu), weather: 'rain', fireworks: false,
-        target: [0.0, 0.4, 1.6], halfH: lerp(16.6, 17.6, eu),
-        yaw: baseYaw + 0.08 - eu * 0.22, pitch: 0.56, perspective: false,
-        caption: 'SANTIAGO UNDER GALICIAN RAIN · UMBRELLAS & GRANITE', endCard: false,
+        cityId: 'segovia', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: 18.4, weather: 'clear', fireworks: false,
+        target: [lerp(0.0, -10.5, eu), lerp(0.5, 10.2, eu), lerp(3.4, 4.4, eu)], halfH: 15.0,
+        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(16.5, 19.0, eu),
+        yaw: baseYaw - 0.18 + eu * 0.55, pitch: 0.26,
+        caption: 'DRONE TOUR · AQUEDUCT TO ALCÁZAR ON THE CLIFF', endCard: false,
       };
     }
 
-    /* ==================== ACTO 2: ZARAGOZA 3×3 (11.4 – 20.6 s) ==================== */
-    if (t < 12.5) {
-      const u = smoothstep((t - 11.4) / 1.1);
-      return {
-        cityId: 'zaragoza', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.6, weather: 'clear', fireworks: false,
-        target: [0, 0.2, 2.5], halfH: lerp(7.0, 7.7, u), yaw: baseYaw + 0.06 - u * 0.06, pitch: 0.54, perspective: false,
-        caption: 'ZARAGOZA · BASÍLICA DEL PILAR (4 TOWERS & 11 DOMES)', endCard: false,
-      };
-    }
-    if (t < 15.4) {
-      const u = (t - 12.5) / 2.9;
+    /* ==================== ACTO 2: CÓRDOBA 3×3 (7.4 – 12.2 s) ==================== */
+    if (t < 9.8) {
+      const u = (t - 7.4) / 2.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'zaragoza', assemble: clamp(u * 1.08, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: 17.8, weather: 'clear', fireworks: false,
-        target: [0, lerp(0.2, 0.0, eu), lerp(2.5, 1.5, eu)], halfH: lerp(7.7, 17.8, eu),
-        yaw: baseYaw - Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.54, 0.58, eu), perspective: false,
-        caption: null, endCard: false,
+        cityId: 'cordoba', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: lerp(15.2, 17.8, eu), weather: 'clear', fireworks: false,
+        target: [0, 0, lerp(2.4, 1.4, eu)], halfH: lerp(7.6, 17.6, eu),
+        yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.56, perspective: false,
+        caption: 'CÓRDOBA · MEZQUITA-CATEDRAL · ROMAN BRIDGE · PATIOS', endCard: false,
       };
     }
-    if (t < 18.0) {
-      const u = (t - 15.4) / 2.6;
+    if (t < 12.2) {
+      const u = (t - 9.8) / 2.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: 16.2, weather: 'clear', fireworks: false,
-        target: [lerp(-10.5, 10.5, eu), lerp(10.2, 9.8, eu), 1.6], halfH: lerp(8.4, 7.9, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.46, perspective: false,
-        caption: 'RÍO EBRO · PUENTE DE PIEDRA · TORRE DEL AGUA', endCard: false,
-      };
-    }
-    if (t < 20.6) {
-      const u = (t - 18.0) / 2.6;
-      const eu = smoothstep(u);
-      const hr = lerp(18.4, 22.8, eu);
-      return {
-        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: hr, weather: 'clear', fireworks: false,
-        target: [0.0, 1.5, 1.8], halfH: lerp(17.0, 17.8, eu),
-        yaw: baseYaw + 0.08 - eu * 0.24, pitch: 0.56, perspective: false,
-        caption: 'EL PILAR & EBRO · REAL-TIME 3D WATER REFLECTIONS', endCard: false,
+        cityId: 'cordoba', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(18.6, 22.4, eu), weather: 'clear', fireworks: false,
+        target: [lerp(6.5, 0.0, eu), lerp(1.0, 6.2, eu), 2.0], halfH: lerp(8.6, 15.8, eu),
+        yaw: baseYaw - 0.12 + eu * 0.28, pitch: 0.52, perspective: false,
+        caption: 'WHITEWASH & AZULEJO SHADERS · GUADALQUIVIR REFLECTIONS', endCard: false,
       };
     }
 
-    /* ==================== ACTO 3: MODO DRON 3D REAL (20.6 – 27.6 s) ==================== */
-    if (t < 24.4) {
-      // Vuelo rasante en PERSPECTIVA 3D REAL sobre Puente de Piedra y las 4 torres iluminadas del Pilar!
-      const u = (t - 20.6) / 3.8;
+    /* ==================== ACTO 3: PALMA DE MALLORCA (12.2 – 16.8 s) ==================== */
+    if (t < 14.6) {
+      const u = (t - 12.2) / 2.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(22.2, 19.2, eu), weather: 'clear', fireworks: false,
-        target: [lerp(-2.5, 1.5, eu), lerp(4.8, 1.2, eu), 2.4],
-        halfH: 15.0,
-        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(23.5, 17.5, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.22 + eu * 0.72, pitch: lerp(0.30, 0.24, Math.sin(eu * Math.PI)),
-        caption: 'DRONE MODE · REAL 3D PERSPECTIVE BETWEEN TOWERS', endCard: false,
+        cityId: 'palma', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: 15.8, weather: 'clear', fireworks: false,
+        target: [0, 0.4, lerp(2.6, 1.5, eu)], halfH: lerp(7.8, 17.6, eu),
+        yaw: baseYaw - 0.06 + eu * 0.16, pitch: 0.56, perspective: false,
+        caption: 'PALMA DE MALLORCA · LA SEU · BELLVER CASTLE · WINDMILLS', endCard: false,
       };
     }
-    if (t < 27.6) {
-      // Vuelo Dron 3D sobre Mega España 4×4 (las 10 ciudades reunidas + fuegos artificiales 3D!)
-      const u = (t - 24.4) / 3.2;
+    if (t < 16.8) {
+      const u = (t - 14.6) / 2.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'palma', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.8, 20.6, eu), weather: 'clear', fireworks: false,
+        target: [lerp(0.0, -7.2, eu), lerp(2.0, -3.5, eu), 2.8], halfH: 14.0,
+        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(17.0, 19.2, eu),
+        yaw: baseYaw - 0.10 + eu * 0.45, pitch: 0.28,
+        caption: 'BALEARIC ISLANDS · GOTHIC STAINED GLASS & TURQUOISE BAY', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 4: TENERIFE + TORMENTA REAL (16.8 – 21.6 s) ==================== */
+    if (t < 19.3) {
+      const u = (t - 16.8) / 2.5;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'tenerife', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: 17.8, weather: 'clear', fireworks: false,
+        target: [0, -1.0, lerp(2.8, 1.8, eu)], halfH: lerp(8.0, 17.8, eu),
+        yaw: baseYaw + 0.08 - eu * 0.16, pitch: 0.54, perspective: false,
+        caption: 'TENERIFE · AUDITORIO · MOUNT TEIDE VOLCANO & CABLE CAR', endCard: false,
+      };
+    }
+    if (t < 21.6) {
+      const u = (t - 19.3) / 2.3;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'tenerife', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: 22.0, weather: 'storm', fireworks: false,
+        target: [0.0, -2.5, 3.2], halfH: 15.5,
+        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(21.5, 18.0, eu),
+        yaw: baseYaw - 0.14 + eu * 0.36, pitch: 0.30,
+        caption: 'NEW STORM ENGINE · LIVE LIGHTNING & RAIN WATER RIPPLES', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 5: PALETAS RETRO EN TIEMPO REAL (21.6 – 24.8 s) ==================== */
+    if (t < 24.8) {
+      const u = (t - 21.6) / 3.2;
+      const retroStyle = u < 0.25 ? 'gameboy' : u < 0.50 ? 'pico8' : u < 0.75 ? 'endesga32' : 'postal-sepia';
+      const retroName = u < 0.25 ? 'GAME BOY DMG (4-COLOR)' : u < 0.50 ? 'PICO-8 (16-COLOR)' : u < 0.75 ? 'ENDESGA 32' : 'POSTAL 1920 SEPIA';
+      return {
+        cityId: 'segovia', assemble: 1.0, gap: 0.0, styleId: retroStyle, todHour: null, weather: 'clear', fireworks: false,
+        target: [0, 0, 1.6], halfH: 17.0,
+        yaw: baseYaw - 0.12 + smoothstep(u) * 0.32, pitch: 0.56, perspective: false,
+        caption: `LIVE RETRO SHADER · ${retroName}`, endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 6: MEGA ESPAÑA 4×4 (14 CIUDADES) + DRON + FUEGOS (24.8 – 27.8 s) ==================== */
+    if (t < 27.8) {
+      const u = (t - 24.8) / 3.0;
       const eu = smoothstep(u);
       return {
         cityId: 'mix', isMega4: true,
         mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-        plaqueText: 'MEGA ESPAÑA 4×4 · 10 CIUDADES',
+        plaqueText: 'MEGA ESPAÑA 4×4 · 14 CIUDADES',
         assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: 22.6, weather: 'clear', fireworks: true,
-        target: [0, 0, 2.2], halfH: 23.0,
-        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(34.0, 27.5, eu),
-        yaw: baseYaw - 0.14 + eu * 0.56, pitch: lerp(0.36, 0.30, eu),
-        caption: 'MEGA ESPAÑA 4×4 · 10 CITIES · 90 MODULAR TILES', endCard: false,
+        target: [0, 0, 2.4], halfH: 23.0,
+        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(34.0, 27.0, eu),
+        yaw: baseYaw - 0.16 + eu * 0.58, pitch: lerp(0.36, 0.29, eu),
+        caption: 'MEGA ESPAÑA 4×4 · 14 CITIES · 126 MODULAR LANDMARKS', endCard: false,
       };
     }
 
-    /* ==================== END CARD v5.0 (27.6 – 30.0 s) ==================== */
-    const u = (t - 27.6) / 2.4;
+    /* ==================== END CARD v6.0 (27.8 – 30.0 s) ==================== */
+    const u = (t - 27.8) / 2.2;
     const eu = smoothstep(u);
     return {
       cityId: 'mix', isMega4: true,
       mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-      plaqueText: 'MEGA ESPAÑA 4×4 · 10 CIUDADES',
+      plaqueText: 'MEGA ESPAÑA 4×4 · 14 CIUDADES',
       assemble: 1.0, gap: lerp(0.0, 2.2, eu), styleId: 'hora-dorada', todHour: 18.5, weather: 'clear', fireworks: false,
       target: [0, 0, 1.8], halfH: lerp(23.4, 25.0, eu),
-      yaw: baseYaw + 0.32 * (1 - eu), pitch: 0.58, perspective: false,
-      caption: null, endCard: t >= 27.9,
-      endTitle: 'VOXEL STUDIO 5.0 · 10 CITIES OF SPAIN',
-      endSub: 'SPAIN MAP · DRONE 3D · SANTIAGO + ZARAGOZA · MIT',
+      yaw: baseYaw + 0.30 * (1 - eu), pitch: 0.58, perspective: false,
+      caption: null, endCard: t >= 28.0,
+      endTitle: 'VOXEL STUDIO 6.0 · 14 CITIES OF SPAIN',
+      endSub: 'SEGOVIA · CÓRDOBA · PALMA · TENERIFE · RETRO PALETTES · MIT',
     };
   }
 
@@ -599,6 +649,7 @@ export class ModularCityWorld {
     weather = 'clear',
     fireworks = false,
     drone = false,
+    droneTour = false,
     yawOffset = 0,
     pitchOffset = 0,
     orbit = false,
@@ -615,13 +666,21 @@ export class ModularCityWorld {
     let gap = this.explodeGap;
     let target = this.camTarget;
     let halfH = this.camHalfH;
-    let perspective = !!drone;
+    let perspective = !!(drone || droneTour);
     let fov = 44 * Math.PI / 180;
     let dist = clamp(halfH * 1.38, 10.5, 52.0);
     let yaw = Math.PI * 0.25 + yawOffset + (orbit ? time * 0.34 : (demo ? Math.sin(time * 0.42) * 0.07 : 0));
     let pitch = perspective
       ? clamp(0.32 + pitchOffset, 0.14, 0.90)
       : clamp(this.camPitch + pitchOffset, 0.28, 1.04);
+    if (droneTour && mode !== 'reel' && mode !== 'mix-reel') {
+      const tour = this._sampleDroneTour(activeCity, time, isMega4);
+      target = tour.target;
+      dist = tour.dist;
+      yaw = tour.yaw + yawOffset;
+      pitch = clamp(tour.pitch + pitchOffset, 0.14, 0.85);
+      fov = 45 * Math.PI / 180;
+    }
     let reelMeta = null;
     let mixKeys = this.mixKeys;
     let mixPrevKeys = this.mixPrevKeys;
@@ -672,7 +731,8 @@ export class ModularCityWorld {
       perspective = false;
     }
 
-    const theme = (activeTodHour !== null && activeStyleId !== 'crt-ambar')
+    const isRetroStyle = RETRO_STYLE_IDS.includes(activeStyleId);
+    const theme = (activeTodHour !== null && !isRetroStyle)
       ? sampleTimeOfDay(activeTodHour)
       : (STYLES[activeStyleId] || STYLES['hora-dorada']);
     const env = { weather: activeWeather, nightFactor: theme.nightFactor, fireworks: activeFireworks };

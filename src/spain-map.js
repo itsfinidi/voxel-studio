@@ -52,10 +52,11 @@ const RIVERS = [
   [[-2.6, 41.9], [-4.7, 41.65], [-6.5, 41.25]],                 // Duero
 ];
 
-// Orden escénico del tour en la intro del vídeo (termina destacando Santiago y Zaragoza!)
+// Orden escénico del tour en la intro del vídeo (termina destacando las 4 novedades v6.0!)
 const REVEAL_ORDER = [
   'madrid', 'barcelona', 'sevilla', 'bilbao', 'valencia',
   'granada', 'sansebastian', 'toledo', 'santiago', 'zaragoza',
+  'segovia', 'cordoba', 'palma', 'tenerife',
 ];
 
 function projectLonLat(lon, lat, mapRect) {
@@ -93,14 +94,33 @@ function tracePoly(ctx, pts, mapRect, dx = 0, dy = 0) {
   ctx.closePath();
 }
 
+function getCanariasBox(w, h) {
+  const s = w / 960;
+  return {
+    x: Math.round(28 * s),
+    y: Math.round(h - 134 * s),
+    w: Math.round(184 * s),
+    h: Math.round(68 * s),
+  };
+}
+
 /**
- * Devuelve las posiciones proyectadas (en píxeles de canvas w×h) de las 10 ciudades.
+ * Devuelve las posiciones proyectadas (en píxeles de canvas w×h) de las 14 ciudades (Península + Baleares + Canarias).
  */
 export function getCityPinPositions(w, h) {
   const mapRect = getMapRect(w, h);
+  const can = getCanariasBox(w, h);
+  const s = w / 960;
   return CITY_LIST.map(c => {
     const g = CITY_GEO[c.id];
-    const [px, py] = projectLonLat(g.lon, g.lat, mapRect);
+    let px, py;
+    if (g.insetCanarias) {
+      // Pin exacto sobre la isla de Tenerife en el recuadro de Islas Canarias
+      px = can.x + 86 * s;
+      py = can.y + 38 * s;
+    } else {
+      [px, py] = projectLonLat(g.lon, g.lat, mapRect);
+    }
     return {
       city: c,
       geo: g,
@@ -252,20 +272,18 @@ export function renderSpainMap(ctx, w, h, opts = {}) {
     ctx.stroke();
   }
 
-  // 5. Recuadro de Islas Canarias (abajo izquierda, estilo atlas clásico)
-  const canX = Math.round(32 * s);
-  const canY = Math.round(h - 122 * s);
-  const canW = Math.round(168 * s);
-  const canH = Math.round(58 * s);
-  ctx.fillStyle = 'rgba(11, 24, 44, 0.85)';
+  // 5. Recuadro de Islas Canarias (abajo izquierda, estilo atlas clásico con pin interactivo de Tenerife!)
+  const can = getCanariasBox(w, h);
+  const canX = can.x, canY = can.y, canW = can.w, canH = can.h;
+  ctx.fillStyle = 'rgba(11, 24, 44, 0.88)';
   ctx.fillRect(canX, canY, canW, canH);
-  ctx.strokeStyle = 'rgba(232, 190, 88, 0.55)';
+  ctx.strokeStyle = 'rgba(232, 190, 88, 0.65)';
   ctx.lineWidth = Math.max(1, Math.round(1.5 * s));
   ctx.strokeRect(canX, canY, canW, canH);
-  // 7 islas estilizadas pixel-art
+  // 7 islas estilizadas pixel-art (Tenerife destacada en el centro!)
   const canIslands = [
-    [18, 24, 8, 9], [38, 36, 7, 7], [54, 30, 8, 7], [74, 26, 18, 12],
-    [102, 32, 14, 12], [128, 28, 10, 16], [146, 18, 10, 12],
+    [18, 28, 9, 10], [38, 42, 8, 8], [55, 35, 9, 8], [76, 30, 21, 14],
+    [108, 36, 15, 13], [136, 31, 11, 17], [156, 21, 11, 13],
   ];
   for (const [ix, iy, iw, ih] of canIslands) {
     ctx.fillStyle = '#6c5438';
@@ -357,8 +375,8 @@ export function renderSpainMap(ctx, w, h, opts = {}) {
     ctx.fillText(label, lx + bw * 0.5, ly + bh * 0.5 + 0.5 * s);
   }
 
-  // 8. Encabezado superior estilo atlas Voxel Studio v5.0
-  const titleText = 'MAPA DE ESPAÑA · 10 CIUDADES · 90 PIEZAS MODULARES';
+  // 8. Encabezado superior estilo atlas Voxel Studio v6.0
+  const titleText = 'MAPA DE ESPAÑA · 14 CIUDADES · 126 PIEZAS MODULARES';
   ctx.font = `800 ${Math.round(15 * s)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
   const titleW = Math.ceil(ctx.measureText(titleText).width) + Math.round(44 * s);
   const titleH = Math.round(32 * s);

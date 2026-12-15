@@ -20,6 +20,26 @@ export const MAT_ACTOR = 8;
 export const MAT_PLASTER = 9;
 export const MAT_METAL = 10;
 export const MAT_CURTAIN_GLASS = 11;
+export const MAT_AZULEJO = 12;
+export const MAT_STAINED_GLASS = 13;
+export const MAT_WHITEWASH = 14;
+
+/**
+ * Pulso determinista de relámpago para clima 'storm' (sincronizable con audio y captura).
+ */
+export function computeStormLightning(time, weather) {
+  if (weather !== 'storm') return 0.0;
+  const period = 4.8;
+  const cycle = Math.floor(time / period);
+  const localT = time - cycle * period;
+  const jitter = ((Math.sin(cycle * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  const peakT = 1.2 + jitter * 2.4;
+  const d1 = Math.abs(localT - peakT);
+  const d2 = Math.abs(localT - (peakT + 0.16));
+  const f1 = Math.max(0, 1 - d1 / 0.14);
+  const f2 = Math.max(0, 1 - d2 / 0.11) * 0.72;
+  return Math.min(1.0, Math.max(f1 * f1, f2 * f2));
+}
 
 // 12 floats por vértice: pos(3), normal(3), color(3), mat(3: matType, param, groupId)
 const FLOATS_PER_VERT = 12;
@@ -544,7 +564,7 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus' || type === 'tram') {
+    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus' || type === 'seg-bus' || type === 'cor-bus' || type === 'pmi-bus' || type === 'tfn-bus' || type === 'soller-tram' || type === 'tram') {
       const busCol = type === 'bcn-bus' ? [204, 44, 48]
         : type === 'sev-bus' ? [232, 118, 38]
         : type === 'val-bus' ? [196, 36, 46]
@@ -553,12 +573,20 @@ export class VoxelMeshBuilder {
         : type === 'tol-bus' ? [184, 52, 48]
         : type === 'zaz-bus' ? [208, 42, 44]
         : type === 'scq-bus' ? [46, 116, 198]
+        : type === 'seg-bus' ? [198, 72, 44]
+        : type === 'cor-bus' ? [52, 148, 88]
+        : type === 'pmi-bus' ? [44, 122, 196]
+        : type === 'tfn-bus' ? [82, 168, 66]
+        : type === 'soller-tram' ? [168, 92, 42]
         : type === 'tram' ? [56, 152, 92]
         : [42, 118, 212];
-      const halfLen = type === 'tram' ? 1.18 : 0.88;
+      const halfLen = (type === 'tram' || type === 'soller-tram') ? 1.18 : 0.88;
       localBox(-halfLen, -0.34, 0.08, halfLen, 0.34, 0.64, busCol, MAT_ACTOR);
-      if (type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus') {
-        const stripeCol = type === 'dbus' ? [46, 108, 194] : type === 'tol-bus' ? [238, 194, 72] : [244, 242, 238];
+      if (type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus' || type === 'seg-bus' || type === 'cor-bus' || type === 'pmi-bus' || type === 'tfn-bus' || type === 'soller-tram') {
+        const stripeCol = type === 'dbus' ? [46, 108, 194]
+          : (type === 'tol-bus' || type === 'soller-tram') ? [238, 194, 72]
+          : type === 'pmi-bus' ? [242, 186, 54]
+          : [244, 242, 238];
         localBox(-halfLen + 0.02, -0.352, 0.22, halfLen - 0.02, 0.352, 0.31, stripeCol, MAT_ACTOR);
       }
       localBox(-halfLen + 0.06, -0.35, 0.34, halfLen - 0.06, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
@@ -1024,6 +1052,111 @@ export class VoxelMeshBuilder {
     }
   }
 
+  /**
+   * Palmera mediterránea / canaria esbelta con pencas arqueadas.
+   */
+  palmTree(x, y, z, scale = 1.0, seed = 0) {
+    const g = this.nextGroup();
+    const s = scale;
+    const leanX = Math.sin(seed * 3.7) * 0.22 * s;
+    const leanY = Math.cos(seed * 2.9) * 0.22 * s;
+    const h = 2.05 * s;
+    // Tronco anillado con ligera inclinación
+    for (let k = 0; k < 5; k++) {
+      const u0 = k / 5, u1 = (k + 1) / 5;
+      const sx = leanX * u0, sy = leanY * u0;
+      const r = (0.14 - u0 * 0.035) * s;
+      const col = k % 2 === 0 ? [136, 98, 66] : [118, 84, 56];
+      this.box(x + sx - r, y + sy - r, z + u0 * h, x + sx + r, y + sy + r, z + u1 * h + 0.02, col, { mat: MAT_STONE, group: g });
+    }
+    const tx = x + leanX, ty = y + leanY, tz = z + h;
+    // 6 pencas arqueadas en estrella
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + seed * 0.4;
+      const cx = Math.cos(ang), sy = Math.sin(ang);
+      const col1 = i % 2 === 0 ? [62, 146, 68] : [78, 166, 78];
+      const col2 = [94, 182, 86];
+      this.box(tx + cx * 0.32 * s - 0.16 * s, ty + sy * 0.32 * s - 0.16 * s, tz - 0.04 * s,
+        tx + cx * 0.32 * s + 0.16 * s, ty + sy * 0.32 * s + 0.16 * s, tz + 0.16 * s, col1, { mat: MAT_FOLIAGE, rotZ: ang, group: g });
+      this.box(tx + cx * 0.70 * s - 0.14 * s, ty + sy * 0.70 * s - 0.14 * s, tz - 0.22 * s,
+        tx + cx * 0.70 * s + 0.14 * s, ty + sy * 0.70 * s + 0.14 * s, tz + 0.04 * s, col2, { mat: MAT_FOLIAGE, rotZ: ang, group: g });
+    }
+  }
+
+  /**
+   * Maceta florida andaluza (para patios de Córdoba y balcones).
+   */
+  flowerPot(x, y, z, potRGB = [46, 114, 198], flowerRGB = [226, 56, 78]) {
+    const g = this.nextGroup();
+    this.box(x - 0.11, y - 0.11, z, x + 0.11, y + 0.11, z + 0.18, potRGB, { mat: MAT_AZULEJO, taper: -0.18, group: g });
+    this.box(x - 0.14, y - 0.14, z + 0.17, x + 0.14, y + 0.14, z + 0.30, [58, 134, 62], { mat: MAT_FOLIAGE, group: g });
+    this.box(x - 0.12, y - 0.12, z + 0.28, x + 0.12, y + 0.12, z + 0.38, flowerRGB, { mat: MAT_ACTOR, group: g });
+  }
+
+  /**
+   * Torre de molino balear/mediterráneo (base blanca + cubierta cónica).
+   */
+  windmill(x, y, z, scale = 1.0) {
+    const g = this.nextGroup();
+    const s = scale;
+    this.cylinder(x, y, z, z + 1.85 * s, 0.72 * s, 0.56 * s, 10, [242, 238, 228], { mat: MAT_WHITEWASH, group: g });
+    this.cylinder(x, y, z + 1.85 * s, z + 2.55 * s, 0.60 * s, 0.06 * s, 10, [176, 86, 54], { mat: MAT_SLATE, group: g });
+  }
+
+  /**
+   * Aspas giratorias animadas de molino de viento.
+   */
+  windmillBlades(x, y, z, scale = 1.0, yaw = 0, time = 0) {
+    const g = this.nextGroup();
+    const s = scale;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const rot = time * 1.35 + x * 0.5;
+    // Eje frontal
+    const hx = x + cosY * 0.62 * s;
+    const hy = y + sinY * 0.62 * s;
+    this.box(hx - 0.08 * s, hy - 0.08 * s, z - 0.08 * s, hx + 0.08 * s, hy + 0.08 * s, z + 0.08 * s, [118, 78, 48], { mat: MAT_STONE, group: g });
+    for (let i = 0; i < 4; i++) {
+      const a = rot + i * Math.PI * 0.5;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (let seg = 1; seg <= 3; seg++) {
+        const r = seg * 0.34 * s;
+        const px = hx - sinY * (ca * r);
+        const py = hy + cosY * (ca * r);
+        const pz = z + sa * r;
+        const col = seg === 1 ? [136, 92, 54] : [244, 236, 214];
+        this.box(px - 0.11 * s, py - 0.11 * s, pz - 0.11 * s, px + 0.11 * s, py + 0.11 * s, pz + 0.11 * s, col, { mat: MAT_ACTOR, group: g });
+      }
+    }
+  }
+
+  /**
+   * Cabina de teleférico animada (Teide / montaña).
+   */
+  cableCar(x, y, z, yaw = 0, cabinRGB = [228, 62, 52]) {
+    const g = this.nextGroup();
+    this.box(x - 0.04, y - 0.04, z + 0.56, x + 0.04, y + 0.04, z + 0.96, [68, 74, 86], { mat: MAT_METAL, group: g });
+    this.box(x - 0.34, y - 0.24, z, x + 0.34, y + 0.24, z + 0.28, cabinRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.32, y - 0.22, z + 0.28, x + 0.32, y + 0.22, z + 0.50, [182, 224, 248], { mat: MAT_GLASS, param: 0.75, rotZ: yaw, group: g });
+    this.box(x - 0.34, y - 0.24, z + 0.50, x + 0.34, y + 0.24, z + 0.58, [242, 244, 248], { mat: MAT_ACTOR, rotZ: yaw, group: g });
+  }
+
+  /**
+   * Ferry / catamarán rápido para puertos de Palma y Santa Cruz de Tenerife.
+   */
+  ferry(x, y, z, yaw, time, nightFactor = 0, hullRGB = [244, 246, 250], stripeRGB = [34, 108, 186]) {
+    const g = this.nextGroup();
+    const bob = Math.sin(time * 2.1 + x * 0.6) * 0.03;
+    this.box(x - 1.25, y - 0.42, z + bob, x + 1.25, y + 0.42, z + 0.32 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 1.20, y - 0.44, z + 0.18 + bob, x + 1.20, y + 0.44, z + 0.30 + bob, stripeRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.85, y - 0.36, z + 0.32 + bob, x + 0.75, y + 0.36, z + 0.68 + bob, [238, 242, 248], { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.72, y - 0.38, z + 0.44 + bob, x + 0.64, y + 0.38, z + 0.60 + bob, [178, 220, 244], {
+      mat: nightFactor > 0.35 ? MAT_EMISSIVE : MAT_GLASS, param: nightFactor > 0.35 ? 0.62 * nightFactor : 0.7, rotZ: yaw, group: g,
+    });
+    this.box(x - 0.55, y - 0.26, z + 0.68 + bob, x + 0.42, y + 0.26, z + 0.92 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.42, y - 0.14, z + 0.92 + bob, x - 0.12, y + 0.14, z + 1.26 + bob, stripeRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.boatWake(x, y, z + 0.02, yaw, time, 2.25);
+  }
+
   getSlice() {
     return this.data.subarray(0, this.vertCount * FLOATS_PER_VERT);
   }
@@ -1129,6 +1262,7 @@ uniform float uEmissiveGlow;
 uniform float uNightFactor;
 uniform float uSnowAmount;
 uniform float uRainAmount;
+uniform float uLightning;
 
 uniform int uLightCount;
 uniform vec4 uLightPosRad[64];
@@ -1248,7 +1382,7 @@ void main() {
       }
     }
   } else if (mat == 5) {
-    // Agua viva (Retiro, Cibeles, Sabatini) con ondas turquesas y destellos pixelados
+    // Agua viva (ríos, estanques y costa) con ondas turquesas, destellos y anillos de lluvia
     float wave = sin(vWorldPos.x * 3.4 + uTime * 2.2) * cos(vWorldPos.y * 3.8 - uTime * 1.8);
     float ripple = sin((vWorldPos.x + vWorldPos.y) * 4.8 + uTime * 2.6);
     albedo += vec3(0.04, 0.08, 0.11) * wave;
@@ -1256,11 +1390,54 @@ void main() {
       albedo = mix(albedo, vec3(0.92, 0.98, 1.0), 0.52);
       emissive = 0.12;
     }
+    if (uRainAmount > 0.1) {
+      vec2 rc = floor(vWorldPos.xy * 1.5);
+      vec2 rf = fract(vWorldPos.xy * 1.5) - 0.5;
+      float phase = fract(uTime * 1.45 + hash21(rc));
+      float ring = abs(length(rf) - phase * 0.46);
+      if (ring < 0.055 && phase < 0.85 && bv < (1.0 - phase) * 0.85) {
+        albedo = mix(albedo, vec3(0.86, 0.95, 1.0), 0.45 * uRainAmount);
+      }
+    }
   } else if (mat == 6) {
     // Follaje con racimos de hojas limpios
     vec3 cell = floor(vWorldPos * 3.4);
     float lf = (hash21(cell.xy + cell.z * 13.7) - 0.5) * 0.14;
     albedo *= (1.0 + lf);
+  } else if (mat == 12) {
+    // Azulejo / cerámica vidriada española (brillo especular dithered + retícula fina)
+    float uC = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
+    vec2 tile = floor(vec2(uC * 5.0, vWorldPos.z * 5.0));
+    vec2 ft = fract(vec2(uC * 5.0, vWorldPos.z * 5.0));
+    bool grout = (ft.x < 0.09 || ft.y < 0.09);
+    float var = (hash21(tile) - 0.5) * 0.12;
+    albedo *= grout ? 0.86 : (1.0 + var);
+    float spec = max(0.0, dot(n, normalize(uSunDir + vec3(0.25, 0.25, 0.55))));
+    if (pow(spec, 5.0) > 0.42 && bv < 0.65) {
+      albedo = mix(albedo, vec3(0.98, 0.99, 1.0), 0.34);
+    }
+  } else if (mat == 13) {
+    // Vidriera gótica multicolor emplomada (Catedrales de Palma, Segovia, etc.)
+    float uC = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
+    vec2 cell = floor(vec2(uC * 4.2, vWorldPos.z * 4.2));
+    vec2 fc = fract(vec2(uC * 4.2, vWorldPos.z * 4.2));
+    bool lead = (fc.x < 0.13 || fc.y < 0.13);
+    if (lead) {
+      albedo = vec3(0.14, 0.14, 0.18);
+    } else {
+      float h = hash21(cell + vec2(param * 11.0, 3.7));
+      vec3 jewel = h < 0.25 ? vec3(0.92, 0.26, 0.30)
+        : h < 0.50 ? vec3(0.24, 0.54, 0.96)
+        : h < 0.75 ? vec3(0.98, 0.78, 0.24)
+        : vec3(0.24, 0.78, 0.52);
+      albedo = mix(albedo, jewel, 0.72);
+      emissive = mix(0.18, 0.78, smoothstep(0.16, 0.82, uNightFactor));
+    }
+  } else if (mat == 14) {
+    // Cal blanca andaluza y mediterránea con micro-relieve cálido artesanal
+    vec3 cell = floor(vWorldPos * 4.5);
+    float grain = (hash21(cell.xy + cell.z * 9.3) - 0.5) * 0.055;
+    albedo *= (1.0 + grain);
   } else if (mat == 7) {
     // Emisivos puros (farolas, neones, reloj, faros, balizas, fuegos artificiales)
     float pulse = 0.92 + 0.08 * sin(uTime * 3.5 + vWorldPos.x + vWorldPos.y);
@@ -1356,9 +1533,15 @@ void main() {
     col += accLight * (0.55 + 0.45 * albedo);
   }
 
-  // Si es ventana iluminada por la noche, respetar su brillo propio
+  // Si es ventana o vidriera iluminada por la noche, respetar su brillo propio
   if (emissive > 0.15) {
     col = mix(col, albedo * max(1.0, uEmissiveGlow), emissive * 0.85);
+  }
+
+  // Destello eléctrico de relámpago en clima tormenta
+  if (uLightning > 0.02) {
+    float upFace = max(0.25, n.z * 0.7 + 0.3);
+    col += vec3(0.58, 0.72, 0.96) * uLightning * 0.52 * upFace;
   }
 
   outColor = vec4(clamp(col, 0.0, 1.0), isReflPass ? 1.0 : emissive);
@@ -1403,7 +1586,9 @@ uniform float uRimStrength;
 uniform float uBloomStrength;
 uniform int uWeather; // 0=clear, 1=rain, 2=snow
 uniform float uNightFactor;
-uniform int uCRT;
+uniform int uPaletteMode; // 0=normal, 1=CRT ambar, 2=GameBoy, 3=PICO-8, 4=Endesga32, 5=Postal 1920
+uniform int uPersp;       // 0=isométrica ortográfica, 1=Modo Dron perspectiva 3D
+uniform float uLightning; // 0..1 pulso de relámpago en tormenta
 uniform float uMistAmount;
 uniform vec3 uMistColor;
 uniform vec2 uSunPos;
@@ -1496,7 +1681,62 @@ vec3 renderSky(vec2 px, vec2 uv, float bv) {
     }
   }
 
+  // Relámpago eléctrico en tormenta (ilumina nubes + rayo quebrado 1px en el cielo)
+  if (uLightning > 0.04) {
+    sky = mix(sky, vec3(0.76, 0.86, 1.0), uLightning * 0.48);
+    if (uLightning > 0.45) {
+      float cycle = floor(uTime / 4.8);
+      float bx = uRes.x * (0.18 + hash21(vec2(cycle, 4.1)) * 0.64);
+      float seg = floor(px.y / 14.0);
+      float zig = (hash21(vec2(seg, cycle * 3.7)) - 0.5) * 26.0;
+      float boltX = bx + zig + (uRes.y - px.y) * 0.14;
+      if (px.y > uRes.y * 0.34 && abs(px.x - boltX) < 1.6) {
+        sky = vec3(0.95, 0.98, 1.0);
+      } else if (px.y > uRes.y * 0.34 && abs(px.x - boltX) < 5.0 && bv < 0.45) {
+        sky = mix(sky, vec3(0.68, 0.84, 1.0), 0.65);
+      }
+    }
+  }
+
   return sky;
+}
+
+vec3 nearestPico8(vec3 c) {
+  const vec3 pal[16] = vec3[16](
+    vec3(0.000, 0.000, 0.000), vec3(0.114, 0.169, 0.325), vec3(0.494, 0.145, 0.325), vec3(0.000, 0.529, 0.318),
+    vec3(0.671, 0.322, 0.212), vec3(0.373, 0.341, 0.310), vec3(0.761, 0.765, 0.780), vec3(1.000, 0.945, 0.910),
+    vec3(1.000, 0.000, 0.302), vec3(1.000, 0.639, 0.000), vec3(1.000, 0.925, 0.153), vec3(0.000, 0.894, 0.212),
+    vec3(0.161, 0.678, 1.000), vec3(0.514, 0.463, 0.612), vec3(1.000, 0.467, 0.659), vec3(1.000, 0.800, 0.667)
+  );
+  vec3 best = pal[0];
+  float bestD = 999.0;
+  for (int i = 0; i < 16; i++) {
+    vec3 d = (c - pal[i]) * vec3(0.78, 1.15, 0.58);
+    float dist = dot(d, d);
+    if (dist < bestD) { bestD = dist; best = pal[i]; }
+  }
+  return best;
+}
+
+vec3 nearestEndesga32(vec3 c) {
+  const vec3 pal[32] = vec3[32](
+    vec3(0.745, 0.290, 0.184), vec3(0.843, 0.463, 0.263), vec3(0.918, 0.831, 0.667), vec3(0.894, 0.651, 0.447),
+    vec3(0.722, 0.435, 0.314), vec3(0.451, 0.243, 0.224), vec3(0.243, 0.153, 0.192), vec3(0.635, 0.149, 0.200),
+    vec3(0.894, 0.231, 0.267), vec3(0.969, 0.463, 0.133), vec3(0.996, 0.682, 0.204), vec3(0.996, 0.906, 0.380),
+    vec3(0.388, 0.780, 0.302), vec3(0.243, 0.537, 0.282), vec3(0.149, 0.361, 0.259), vec3(0.098, 0.235, 0.243),
+    vec3(0.071, 0.306, 0.537), vec3(0.000, 0.600, 0.859), vec3(0.173, 0.910, 0.961), vec3(1.000, 1.000, 1.000),
+    vec3(0.753, 0.796, 0.863), vec3(0.545, 0.608, 0.706), vec3(0.353, 0.412, 0.533), vec3(0.227, 0.267, 0.400),
+    vec3(0.149, 0.169, 0.267), vec3(0.094, 0.078, 0.145), vec3(1.000, 0.000, 0.267), vec3(0.408, 0.220, 0.424),
+    vec3(0.710, 0.314, 0.533), vec3(0.965, 0.459, 0.478), vec3(0.910, 0.718, 0.588), vec3(0.761, 0.522, 0.412)
+  );
+  vec3 best = pal[0];
+  float bestD = 999.0;
+  for (int i = 0; i < 32; i++) {
+    vec3 d = (c - pal[i]) * vec3(0.78, 1.15, 0.58);
+    float dist = dot(d, d);
+    if (dist < bestD) { bestD = dist; best = pal[i]; }
+  }
+  return best;
 }
 
 void main() {
@@ -1533,7 +1773,7 @@ void main() {
     float dU = nU.a > 0.5 ? decodeDepth(mU) : -1.0;
     float dD = nD.a > 0.5 ? decodeDepth(mD) : -1.0;
 
-    float dThresh = 0.011;
+    float dThresh = (uPersp == 1) ? mix(0.0085, 0.026, clamp(d0, 0.0, 1.0)) : 0.011;
     bool silhouetteOut = (nL.a < 0.5 || nR.a < 0.5 || nU.a < 0.5 || nD.a < 0.5);
     bool depthEdge = (d0 - dR > dThresh) || (d0 - dD > dThresh) || (d0 - dL > dThresh) || (d0 - dU > dThresh);
     bool behindObj = (dR - d0 > dThresh) || (dD - d0 > dThresh) || (dL - d0 > dThresh) || (dU - d0 > dThresh);
@@ -1645,8 +1885,8 @@ void main() {
     }
   }
 
-  // 4. Modo CRT Ámbar (rampa monocroma + scanlines)
-  if (uCRT == 1) {
+  // 4. Modos de Paleta Retro en tiempo real (CRT Ámbar, Game Boy DMG, PICO-8, Endesga 32, Postal 1920)
+  if (uPaletteMode == 1) {
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
     float scan = (mod(px.y, 2.0) < 1.0) ? -0.055 : 0.0;
     float idx = clamp(floor((lum + scan + (bv - 0.5) * 0.09) * 6.9), 0.0, 6.0);
@@ -1660,6 +1900,39 @@ void main() {
       vec3(1.000, 0.957, 0.761)
     );
     col = ramp[int(idx)];
+  } else if (uPaletteMode == 2) {
+    // Game Boy DMG clásico de 4 tonos verdes con dithering Bayer 4×4
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    float idx = clamp(floor((lum + (bv - 0.5) * 0.22) * 3.95), 0.0, 3.0);
+    const vec3 gb[4] = vec3[4](
+      vec3(0.059, 0.220, 0.059),
+      vec3(0.188, 0.384, 0.188),
+      vec3(0.545, 0.675, 0.059),
+      vec3(0.608, 0.737, 0.059)
+    );
+    col = gb[int(idx)];
+  } else if (uPaletteMode == 3) {
+    // PICO-8 oficial de 16 colores con dithering Bayer perceptual
+    col = nearestPico8(clamp(col + vec3((bv - 0.5) * 0.11), 0.0, 1.0));
+  } else if (uPaletteMode == 4) {
+    // Endesga 32 con dithering Bayer fino
+    col = nearestEndesga32(clamp(col + vec3((bv - 0.5) * 0.075), 0.0, 1.0));
+  } else if (uPaletteMode == 5) {
+    // Postal 1920 sepia cálido (8 tonos + grano de papel fino)
+    float lum = dot(col, vec3(0.32, 0.56, 0.12));
+    float grain = (hash21(px * 0.5) - 0.5) * 0.035;
+    float idx = clamp(floor((lum + grain + (bv - 0.5) * 0.09) * 7.8), 0.0, 7.0);
+    const vec3 sepia[8] = vec3[8](
+      vec3(0.118, 0.082, 0.055),
+      vec3(0.227, 0.157, 0.106),
+      vec3(0.357, 0.251, 0.173),
+      vec3(0.506, 0.376, 0.263),
+      vec3(0.663, 0.529, 0.388),
+      vec3(0.808, 0.690, 0.533),
+      vec3(0.914, 0.835, 0.698),
+      vec3(0.980, 0.941, 0.847)
+    );
+    col = sepia[int(idx)];
   }
 
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -1761,14 +2034,14 @@ export class WebGLVoxelEngine {
       'uVP', 'uLightVP', 'uTileOffset', 'uTime', 'uCamForward', 'uReflectZ', 'uShadowMap',
       'uSunDir', 'uAmbient', 'uDiffuse', 'uShadowTint', 'uShadowShift',
       'uHighlightTint', 'uHighlightShift', 'uCastShadowMul', 'uShadowStrength',
-      'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uSnowAmount', 'uRainAmount',
+      'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uSnowAmount', 'uRainAmount', 'uLightning',
       'uLightCount', 'uLightPosRad', 'uLightColInt',
     ]);
     this.uPost = this._getUniforms(this.postProg, [
       'uColorTex', 'uNormalTex', 'uMetaTex', 'uReflTex', 'uRes', 'uTime',
       'uBgTop', 'uBgMid', 'uBgBottom', 'uCloudLight', 'uCloudShade', 'uSunGlow',
       'uSkyMode', 'uOutlineMul', 'uRimColor', 'uRimStrength',
-      'uBloomStrength', 'uWeather', 'uNightFactor', 'uCRT', 'uMistAmount', 'uMistColor', 'uSunPos',
+      'uBloomStrength', 'uWeather', 'uNightFactor', 'uPaletteMode', 'uPersp', 'uLightning', 'uMistAmount', 'uMistColor', 'uSunPos',
     ]);
 
     this.emptyVAO = gl.createVertexArray();
@@ -1992,6 +2265,15 @@ export class WebGLVoxelEngine {
       : mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, 140.0);
     const view = mat4LookAt(eye, target, [0, 0, 1]);
     const vp = mat4Mul(proj, view);
+    // Texel snapping sutil en cámara ortográfica para reducir el shimmer sub-píxel
+    if (!isPersp && camera.snap !== false) {
+      const pxW = 2.0 / this.w;
+      const pxH = 2.0 / this.h;
+      vp[12] = Math.round(vp[12] / pxW) * pxW;
+      vp[13] = Math.round(vp[13] / pxH) * pxH;
+    }
+
+    const lightning = computeStormLightning(time, weather);
 
     // Sol direccional + matriz ortográfica del mapa de sombras
     const sd = theme.sunDir;
@@ -2010,36 +2292,44 @@ export class WebGLVoxelEngine {
       gl.bufferData(gl.ARRAY_BUFFER, dynamicBuilder.getSlice(), gl.DYNAMIC_DRAW);
     }
 
-    // Recopilar luces visibles (hasta 64, dando prioridad primero a los faros dinámicos y monumentos)
-    let lightCount = 0;
-    const pushLight = (x, y, z, r, rgb, inten) => {
-      if (lightCount >= 64) return;
-      const o = lightCount * 4;
-      this.lightPosRadBuf[o] = x;
-      this.lightPosRadBuf[o + 1] = y;
-      this.lightPosRadBuf[o + 2] = z;
-      this.lightPosRadBuf[o + 3] = r;
-      this.lightColIntBuf[o] = rgb[0] / 255;
-      this.lightColIntBuf[o + 1] = rgb[1] / 255;
-      this.lightColIntBuf[o + 2] = rgb[2] / 255;
-      this.lightColIntBuf[o + 3] = inten;
-      lightCount++;
-    };
-
+    // Recopilar y priorizar hasta 64 luces más cercanas a camera.target (clave en Mega España 4×4!)
+    const allLights = [];
+    const tx = target[0], ty = target[1], tz = target[2];
     if (dynamicBuilder) {
       for (const L of dynamicBuilder.lights) {
-        pushLight(L.x, L.y, L.z, L.radius, L.rgb, L.intensity);
+        const dx = L.x - tx, dy = L.y - ty, dz = L.z - tz;
+        // Bonus de prioridad a fuegos artificiales y faros en movimiento
+        allLights.push({ x: L.x, y: L.y, z: L.z, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - 160 });
       }
     }
     for (const d of staticDraws) {
       if (!d.visible || !d.mesh?.lights) continue;
       const [ox, oy, oz] = d.offset;
       for (const L of d.mesh.lights) {
-        pushLight(L.x + ox, L.y + oy, L.z + oz, L.radius, L.rgb, L.intensity);
+        const wx = L.x + ox, wy = L.y + oy, wz = L.z + oz;
+        const dx = wx - tx, dy = wy - ty, dz = wz - tz;
+        allLights.push({ x: wx, y: wy, z: wz, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - L.intensity * 18 });
       }
     }
     for (const L of extraLights) {
-      pushLight(L.x, L.y, L.z, L.radius, L.rgb, L.intensity);
+      const dx = L.x - tx, dy = L.y - ty, dz = L.z - tz;
+      allLights.push({ x: L.x, y: L.y, z: L.z, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - 100 });
+    }
+    if (allLights.length > 64) {
+      allLights.sort((a, b) => a.score - b.score);
+    }
+    const lightCount = Math.min(64, allLights.length);
+    for (let i = 0; i < lightCount; i++) {
+      const L = allLights[i];
+      const o = i * 4;
+      this.lightPosRadBuf[o] = L.x;
+      this.lightPosRadBuf[o + 1] = L.y;
+      this.lightPosRadBuf[o + 2] = L.z;
+      this.lightPosRadBuf[o + 3] = L.r;
+      this.lightColIntBuf[o] = L.rgb[0] / 255;
+      this.lightColIntBuf[o + 1] = L.rgb[1] / 255;
+      this.lightColIntBuf[o + 2] = L.rgb[2] / 255;
+      this.lightColIntBuf[o + 3] = L.inten;
     }
 
     /* ---------- PASO 1: SHADOW MAP 2048×2048 ---------- */
@@ -2098,6 +2388,7 @@ export class WebGLVoxelEngine {
     gl.uniform1f(this.uGeom.uNightFactor, theme.nightFactor);
     gl.uniform1f(this.uGeom.uSnowAmount, weather === 'snow' ? 1.0 : 0.0);
     gl.uniform1f(this.uGeom.uRainAmount, (weather === 'rain' || weather === 'storm') ? 1.0 : 0.0);
+    gl.uniform1f(this.uGeom.uLightning, lightning);
 
     gl.uniform1i(this.uGeom.uLightCount, lightCount);
     if (lightCount > 0) {
@@ -2169,12 +2460,15 @@ export class WebGLVoxelEngine {
     gl.uniform1f(this.uPost.uBloomStrength, theme.bloomStrength ?? 0.5);
     gl.uniform1i(this.uPost.uWeather, weather === 'snow' ? 2 : (weather === 'rain' || weather === 'storm') ? 1 : 0);
     gl.uniform1f(this.uPost.uNightFactor, theme.nightFactor);
-    gl.uniform1i(this.uPost.uCRT, theme.monoRamp ? 1 : 0);
+    gl.uniform1i(this.uPost.uPaletteMode, theme.paletteMode ?? (theme.monoRamp ? 1 : 0));
+    gl.uniform1i(this.uPost.uPersp, isPersp ? 1 : 0);
+    gl.uniform1f(this.uPost.uLightning, lightning);
 
     // Neblina atmosférica sutil (cálida en atardecer, fresca alpina/lluvia/nieve en montaña o ríos)
-    const baseMist = weather === 'rain' ? 0.34 : weather === 'snow' ? 0.28 : theme.skyMode === 'sunset' ? 0.20 : theme.skyMode === 'night' ? 0.14 : 0.12;
+    const baseMist = weather === 'storm' ? 0.38 : weather === 'rain' ? 0.32 : weather === 'snow' ? 0.28 : theme.skyMode === 'sunset' ? 0.20 : theme.skyMode === 'night' ? 0.14 : 0.12;
     gl.uniform1f(this.uPost.uMistAmount, Math.min(0.45, baseMist + mistBoost));
-    const mistRGB = weather === 'rain' ? [150, 174, 204]
+    const mistRGB = weather === 'storm' ? [118, 138, 174]
+      : weather === 'rain' ? [150, 174, 204]
       : weather === 'snow' ? [216, 228, 244]
       : theme.bgBottom;
     gl.uniform3f(this.uPost.uMistColor, mistRGB[0] / 255, mistRGB[1] / 255, mistRGB[2] / 255);

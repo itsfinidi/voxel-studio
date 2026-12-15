@@ -68,7 +68,10 @@ export class StudioAudio {
     this.lastWeather = weather;
     if (!this.enabled || !this.ctx || !this.ambGain || !this.ambFilter) return;
     const now = this.ctx.currentTime;
-    if (weather === 'rain' || weather === 'storm') {
+    if (weather === 'storm') {
+      this.ambFilter.frequency.setTargetAtTime(1450, now, 0.25);
+      this.ambGain.gain.setTargetAtTime(0.082, now, 0.25);
+    } else if (weather === 'rain') {
       this.ambFilter.frequency.setTargetAtTime(1250, now, 0.25);
       this.ambGain.gain.setTargetAtTime(0.055, now, 0.25);
     } else if (weather === 'snow') {
@@ -78,6 +81,53 @@ export class StudioAudio {
       this.ambFilter.frequency.setTargetAtTime(520, now, 0.25);
       this.ambGain.gain.setTargetAtTime(0.012, now, 0.25);
     }
+  }
+
+  playThunder() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
+    const dur = 1.6;
+    const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+    const data = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / sr;
+      const env = Math.exp(-t * 2.1) * (1 - Math.exp(-t * 40)) * (0.72 + 0.28 * Math.sin(t * 14.0));
+      lp = lp * 0.94 + (Math.random() * 2 - 1) * 0.06;
+      data[i] = lp * env * 4.5;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(180, now);
+    filt.frequency.exponentialRampToValueAtTime(62, now + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  playDroneWhoosh() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.36);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.07, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.40);
   }
 
   playSnap(pitch = 1.0) {

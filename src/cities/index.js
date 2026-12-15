@@ -1,7 +1,7 @@
 /**
- * Registro central de Ciudades de España modulares (10 Ciudades · 90 Tiles)
- * + Metadatos geográficos para el Mapa de España interactivo
- * + Presets "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v5.0.
+ * Registro central de Ciudades de España modulares (14 Ciudades · 126 Tiles)
+ * + Metadatos geográficos (Península, Baleares y Canarias) para el Mapa de España interactivo
+ * + Presets temáticos "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v6.0.
  */
 
 import { MADRID_CITY } from './madrid.js';
@@ -14,6 +14,10 @@ import { SANSEBASTIAN_CITY } from './sansebastian.js';
 import { TOLEDO_CITY } from './toledo.js';
 import { SANTIAGO_CITY } from './santiago.js';
 import { ZARAGOZA_CITY } from './zaragoza.js';
+import { SEGOVIA_CITY } from './segovia.js';
+import { CORDOBA_CITY } from './cordoba.js';
+import { PALMA_CITY } from './palma.js';
+import { TENERIFE_CITY } from './tenerife.js';
 
 export const CITY_LIST = [
   MADRID_CITY,
@@ -26,24 +30,32 @@ export const CITY_LIST = [
   TOLEDO_CITY,
   SANTIAGO_CITY,
   ZARAGOZA_CITY,
+  SEGOVIA_CITY,
+  CORDOBA_CITY,
+  PALMA_CITY,
+  TENERIFE_CITY,
 ];
 export const CITY_MAP = Object.fromEntries(CITY_LIST.map(c => [c.id, c]));
 
-// Metadatos geográficos y etiquetas para el Mapa de España interactivo (10 ciudades)
+// Metadatos geográficos y etiquetas para el Mapa de España interactivo (14 ciudades: Península + Baleares + Canarias)
 export const CITY_GEO = {
-  santiago:     { lat: 42.88, lon: -8.54, region: 'Galicia',            tagline: 'Catedral · Obradoiro · Camino',    isNew: true,  labelDir: [-1, -1] },
+  santiago:     { lat: 42.88, lon: -8.54, region: 'Galicia',            tagline: 'Catedral · Obradoiro · Camino',    isNew: false, labelDir: [-1, -1] },
   bilbao:       { lat: 43.26, lon: -2.93, region: 'País Vasco',         tagline: 'Guggenheim · Ría · Colgante',      isNew: false, labelDir: [-1, -1] },
   sansebastian: { lat: 43.32, lon: -1.98, region: 'País Vasco',         tagline: 'La Concha · Kursaal · Olas',       isNew: false, labelDir: [ 1, -1] },
-  zaragoza:     { lat: 41.65, lon: -0.88, region: 'Aragón',             tagline: 'El Pilar · Ebro · Aljafería',      isNew: true,  labelDir: [ 0, -1] },
-  barcelona:    { lat: 41.38, lon:  2.17, region: 'Cataluña',           tagline: 'Sagrada Familia · Port Vell',      isNew: false, labelDir: [ 1,  0] },
-  madrid:       { lat: 40.42, lon: -3.70, region: 'Comunidad de Madrid',tagline: 'Sol · Cibeles · Retiro',           isNew: false, labelDir: [-1, -1] },
+  zaragoza:     { lat: 41.65, lon: -0.88, region: 'Aragón',             tagline: 'El Pilar · Ebro · Aljafería',      isNew: false, labelDir: [ 0, -1] },
+  barcelona:    { lat: 41.38, lon:  2.17, region: 'Cataluña',           tagline: 'Sagrada Familia · Port Vell',      isNew: false, labelDir: [ 1, -1] },
+  segovia:      { lat: 40.95, lon: -4.12, region: 'Castilla y León',    tagline: 'Acueducto · Alcázar · Catedral',   isNew: true,  labelDir: [-1, -1] },
+  madrid:       { lat: 40.42, lon: -3.70, region: 'Comunidad de Madrid',tagline: 'Sol · Cibeles · Retiro',           isNew: false, labelDir: [ 1,  0] },
   toledo:       { lat: 39.86, lon: -4.02, region: 'Castilla-La Mancha', tagline: 'Alcázar · Catedral · Río Tajo',    isNew: false, labelDir: [-1,  1] },
-  valencia:     { lat: 39.47, lon: -0.38, region: 'C. Valenciana',      tagline: 'Hemisfèric · Fallas · Albufera',   isNew: false, labelDir: [ 1,  0] },
-  sevilla:      { lat: 37.39, lon: -5.99, region: 'Andalucía',          tagline: 'Giralda · Plaza España · Río',     isNew: false, labelDir: [-1,  0] },
+  valencia:     { lat: 39.47, lon: -0.38, region: 'C. Valenciana',      tagline: 'Hemisfèric · Fallas · Albufera',   isNew: false, labelDir: [-1,  0] },
+  palma:        { lat: 39.57, lon:  2.65, region: 'Islas Baleares',     tagline: 'La Seu · Bellver · Molinos',       isNew: true,  labelDir: [ 1,  1] },
+  cordoba:      { lat: 37.88, lon: -4.78, region: 'Andalucía',          tagline: 'Mezquita · Puente Romano · Patios',isNew: true,  labelDir: [ 0, -1] },
+  sevilla:      { lat: 37.39, lon: -5.99, region: 'Andalucía',          tagline: 'Giralda · Plaza España · Río',     isNew: false, labelDir: [-1,  1] },
   granada:      { lat: 37.18, lon: -3.60, region: 'Andalucía',          tagline: 'Alhambra · Sierra Nevada · Darro', isNew: false, labelDir: [ 1,  1] },
+  tenerife:     { lat: 28.46, lon: -16.25, region: 'Islas Canarias',    tagline: 'Auditorio · Volcán Teide · Mar',   isNew: true,  insetCanarias: true, labelDir: [ 1, -1] },
 };
 
-// Catálogo plano de las 90 piezas modulares (10 ciudades × 9 tiles)
+// Catálogo plano de las 126 piezas modulares (14 ciudades × 9 tiles)
 export const ALL_TILES = CITY_LIST.flatMap(city =>
   city.tiles.map(t => ({
     key: `${city.id}:${t.id}`,
@@ -95,15 +107,15 @@ export const MIX_PRESETS = {
     name: 'España Icónica',
     grid: 3,
     slots: [
-      'zaragoza:el-pilar',
-      'santiago:obradoiro',
+      'segovia:acueducto',
+      'cordoba:mezquita',
+      'palma:la-seu',
+      'tenerife:auditorio-tenerife',
+      'granada:alhambra',
       'barcelona:sagrada-familia',
       'sevilla:giralda',
-      'granada:alhambra',
-      'toledo:alcazar-toledo',
-      'bilbao:guggenheim',
-      'zaragoza:puente-piedra',
-      'sansebastian:la-concha',
+      'zaragoza:el-pilar',
+      'santiago:obradoiro',
     ],
   },
   agua: {
@@ -111,15 +123,47 @@ export const MIX_PRESETS = {
     name: 'Ruta del Agua',
     grid: 3,
     slots: [
+      'palma:la-seu',
+      'tenerife:auditorio-tenerife',
       'valencia:hemisferic',
-      'zaragoza:el-pilar',
-      'santiago:colegiata-sar',
       'sansebastian:la-concha',
       'bilbao:guggenheim',
-      'toledo:puente-san-martin',
-      'zaragoza:torre-agua',
+      'cordoba:puente-romano',
       'zaragoza:puente-piedra',
-      'sansebastian:kursaal-zurriola',
+      'palma:cala-portopi',
+      'tenerife:las-teresitas',
+    ],
+  },
+  medieval: {
+    id: 'medieval',
+    name: 'España Medieval',
+    grid: 3,
+    slots: [
+      'segovia:alcazar-segovia',
+      'segovia:acueducto',
+      'cordoba:mezquita',
+      'toledo:alcazar-toledo',
+      'granada:alhambra',
+      'palma:castillo-bellver',
+      'santiago:obradoiro',
+      'zaragoza:aljaferia',
+      'cordoba:patios-cordoba',
+    ],
+  },
+  islas: {
+    id: 'islas',
+    name: 'Islas y Volcanes',
+    grid: 3,
+    slots: [
+      'tenerife:el-teide',
+      'palma:la-seu',
+      'tenerife:auditorio-tenerife',
+      'palma:castillo-bellver',
+      'tenerife:drago-milenario',
+      'palma:es-jonquet',
+      'tenerife:las-teresitas',
+      'palma:cala-portopi',
+      'tenerife:anaga-faro',
     ],
   },
   norteSur: {
@@ -131,11 +175,11 @@ export const MIX_PRESETS = {
       'granada:sierra-veleta',
       'sansebastian:buen-pastor',
       'madrid:alcala-cibeles',
-      'granada:alhambra',
+      'cordoba:mezquita',
       'barcelona:sagrada-familia',
       'bilbao:puente-colgante',
       'sevilla:torre-oro',
-      'valencia:assut-museu',
+      'tenerife:el-teide',
     ],
   },
   mega16: {
@@ -143,23 +187,23 @@ export const MIX_PRESETS = {
     name: 'Mega España 4×4',
     grid: 4,
     slots: [
-      // 4 centrales: C1..C4 (incluyendo Santiago + Zaragoza + Alhambra + Sagrada!)
+      // 4 centrales: las 4 grandes novedades v6.0!
+      'segovia:acueducto',
+      'cordoba:mezquita',
+      'palma:la-seu',
+      'tenerife:auditorio-tenerife',
+      // Anillo exterior (12): representa las 14 ciudades de España al completo!
+      'segovia:alcazar-segovia',
       'santiago:obradoiro',
       'zaragoza:el-pilar',
-      'granada:alhambra',
       'barcelona:sagrada-familia',
-      // Anillo exterior (12): representa las 10 ciudades de España!
-      'granada:sierra-mulhacen',
-      'toledo:alcazar-toledo',
-      'sevilla:giralda',
-      'sansebastian:buen-pastor',
-      'madrid:torres-kio',
-      'valencia:hemisferic',
       'madrid:alcala-cibeles',
+      'valencia:hemisferic',
+      'toledo:alcazar-toledo',
       'bilbao:guggenheim',
-      'santiago:mercado-abastos',
-      'zaragoza:torre-agua',
-      'zaragoza:puente-piedra',
+      'sevilla:giralda',
+      'granada:alhambra',
+      'tenerife:el-teide',
       'sansebastian:la-concha',
     ],
   },
