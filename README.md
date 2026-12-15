@@ -6,7 +6,7 @@
 
 **14 Ciudades (126 piezas animadas) · Península, Baleares y Canarias · Paletas Retro GLSL en vivo · Tormenta con relámpagos 3D · Vuelo Guiado en Dron · Mega España 4×4 · 0 librerías**
 
-[![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
+[![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://itsfinidi.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
@@ -95,7 +95,7 @@
 Sin `npm install` ni compilación. Solo un servidor estático local:
 
 ```bash
-git clone https://github.com/FinidiDevSp/voxel-studio.git
+git clone https://github.com/itsfinidi/voxel-studio.git
 cd voxel-studio
 python3 serve.py
 ```

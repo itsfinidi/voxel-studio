@@ -6,7 +6,7 @@
 
 **14 Cities (126 animated tiles) · Mainland, Balearic & Canary Islands · Live GLSL Retro Palettes · 3D Lightning Storms · Guided Drone Tours · Mega Spain 4×4 · 0 libraries**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-16a34a?style=for-the-badge)](https://itsfinidi.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
@@ -74,7 +74,7 @@
 ## ⚡ Quick Start
 
 ```bash
-git clone https://github.com/FinidiDevSp/voxel-studio.git
+git clone https://github.com/itsfinidi/voxel-studio.git
 cd voxel-studio
 python3 serve.py
 ```
