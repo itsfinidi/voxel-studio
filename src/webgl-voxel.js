@@ -1172,15 +1172,16 @@ layout(location=2) in vec3 aColor;
 layout(location=3) in vec3 aMat;
 
 uniform mat4 uLightVP;
-uniform vec3 uTileOffset;
+uniform mat4 uModel;
 uniform float uTime;
 
 void main() {
-  vec3 wp = aPos + uTileOffset;
+  vec3 lp = aPos;
   if (abs(aMat.x - 6.0) < 0.25) {
-    float sway = sin(uTime * 1.9 + wp.x * 0.7 + wp.y * 0.5) * 0.045 * max(0.0, wp.z - 0.6);
-    wp.x += sway;
+    float sway = sin(uTime * 1.9 + lp.x * 0.7 + lp.y * 0.5) * 0.045 * max(0.0, lp.z - 0.6);
+    lp.x += sway;
   }
+  vec3 wp = (uModel * vec4(lp, 1.0)).xyz;
   gl_Position = uLightVP * vec4(wp, 1.0);
 }`;
 
@@ -1197,13 +1198,15 @@ layout(location=3) in vec3 aMat;
 
 uniform mat4 uVP;
 uniform mat4 uLightVP;
-uniform vec3 uTileOffset;
+uniform mat4 uModel;
 uniform float uTime;
 uniform vec3 uCamForward;
 uniform float uReflectZ;
 
 out vec3 vWorldPos;
+out vec3 vLocalPos;
 out vec3 vNormal;
+out vec3 vLocalNormal;
 out vec3 vColor;
 out vec3 vMat;
 out vec4 vLightPos;
@@ -1211,18 +1214,21 @@ out float vLinearDepth;
 out float vOrigZ;
 
 void main() {
-  vec3 origWp = aPos + uTileOffset;
+  vec3 lp = aPos;
   if (abs(aMat.x - 6.0) < 0.25) {
-    float sway = sin(uTime * 1.9 + origWp.x * 0.7 + origWp.y * 0.5) * 0.045 * max(0.0, origWp.z - 0.6);
-    origWp.x += sway;
+    float sway = sin(uTime * 1.9 + lp.x * 0.7 + lp.y * 0.5) * 0.045 * max(0.0, lp.z - 0.6);
+    lp.x += sway;
   }
+  vec3 origWp = (uModel * vec4(lp, 1.0)).xyz;
   vOrigZ = origWp.z;
   vec3 wp = origWp;
   if (uReflectZ > -100.0) {
     wp.z = 2.0 * uReflectZ - origWp.z;
   }
   vWorldPos = origWp;
-  vNormal = normalize(aNormal);
+  vLocalPos = lp;
+  vNormal = normalize(mat3(uModel) * aNormal);
+  vLocalNormal = normalize(aNormal);
   vColor = aColor;
   vMat = aMat;
   vLightPos = uLightVP * vec4(origWp, 1.0);
@@ -1234,7 +1240,9 @@ const GEOM_FS = `#version 300 es
 precision highp float;
 
 in vec3 vWorldPos;
+in vec3 vLocalPos;
 in vec3 vNormal;
+in vec3 vLocalNormal;
 in vec3 vColor;
 in vec3 vMat;
 in vec4 vLightPos;
@@ -1263,6 +1271,8 @@ uniform float uNightFactor;
 uniform float uSnowAmount;
 uniform float uRainAmount;
 uniform float uLightning;
+uniform float uCubeMode;
+uniform vec3 uTileMood; // x=nightOvr (<0 inherit), y=snowOvr (<0 inherit), z=warmShift (-1..+1)
 
 uniform int uLightCount;
 uniform vec4 uLightPosRad[64];
@@ -1306,6 +1316,11 @@ float sampleShadow(vec4 lp, vec3 n, float bayerVal) {
 
 void main() {
   vec3 n = normalize(vNormal);
+  vec3 ln = normalize(vLocalNormal);
+  vec3 mp = uCubeMode > 0.5 ? vLocalPos : vWorldPos;
+  vec3 mn = uCubeMode > 0.5 ? ln : n;
+  float effNight = (uTileMood.x >= 0.0) ? uTileMood.x : uNightFactor;
+  float effSnow = max(uSnowAmount, max(0.0, uTileMood.y));
   int mat = int(vMat.x + 0.5);
   bool isReflPass = uReflectZ > -100.0;
   if (isReflPass && (vOrigZ < uReflectZ + 0.03 || mat == 5 || n.z > 0.88)) discard;
@@ -1314,85 +1329,84 @@ void main() {
   vec3 albedo = vColor;
   float emissive = 0.0;
 
-  // 1. Texturas micro-arquitectónicas limpias en espacio mundo (cero ruido arenoso)
+  // 1. Texturas micro-arquitectónicas limpias (en espacio local en modo Cubo Rubik para cero deslizamiento!)
   if (mat == 1) {
     // Ladrillo madrileño / neomudéjar nítido
-    float uCoord = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
-    float row = floor(vWorldPos.z * 5.2);
+    float uCoord = abs(mn.x) > 0.5 ? mp.y : mp.x;
+    float row = floor(mp.z * 5.2);
     float col = floor(uCoord * 2.8 + mod(row, 2.0) * 0.5);
-    float fz = fract(vWorldPos.z * 5.2);
+    float fz = fract(mp.z * 5.2);
     float fu = fract(uCoord * 2.8 + mod(row, 2.0) * 0.5);
-    bool mortar = (abs(n.z) < 0.7) && (fz < 0.11 || fu < 0.07);
+    bool mortar = (abs(mn.z) < 0.7) && (fz < 0.11 || fu < 0.07);
     float tone = (hash21(vec2(col, row)) - 0.5) * 0.11;
     albedo *= mortar ? 0.80 : (1.0 + tone);
   } else if (mat == 2) {
-    // Pizarra / teja en tejados madrileños
-    float u = vWorldPos.x * 3.8 + vWorldPos.y * 3.8;
-    float row = floor(vWorldPos.z * 5.8);
+    // Pizarra / teja en tejados
+    float u = mp.x * 3.8 + mp.y * 3.8;
+    float row = floor(mp.z * 5.8);
     float tileTone = (hash21(vec2(floor(u), row)) - 0.5) * 0.12;
-    float seam = fract(vWorldPos.z * 5.8) < 0.10 ? -0.10 : 0.0;
+    float seam = fract(mp.z * 5.8) < 0.10 ? -0.10 : 0.0;
     albedo *= (1.0 + tileTone + seam);
   } else if (mat == 3) {
     // Asfalto / calzada limpia con micro-adoquín discreto
-    vec2 g = floor(vWorldPos.xy * 4.0);
+    vec2 g = floor(mp.xy * 4.0);
     float v = (hash21(g) - 0.5) * 0.06;
     albedo *= (1.0 + v);
-  } else if (mat == 0 && abs(n.z) > 0.8) {
+  } else if (mat == 0 && abs(mn.z) > 0.8) {
     // Suelos de plaza/piedra con losas de granito muy finas
-    vec2 tile = floor(vWorldPos.xy * 1.6);
-    vec2 f = fract(vWorldPos.xy * 1.6);
+    vec2 tile = floor(mp.xy * 1.6);
+    vec2 f = fract(mp.xy * 1.6);
     float seam = (f.x < 0.045 || f.y < 0.045) ? -0.055 : 0.0;
     float v = (hash21(tile) - 0.5) * 0.05;
     albedo *= (1.0 + v + seam);
   } else if (mat == 4) {
     // Ventanas arquitectónicas individuales: reflejo de día, interiores cálidos al anochecer
-    float litProb = mix(0.06, 0.72, uNightFactor);
+    float litProb = mix(0.06, 0.72, effNight);
     bool isLit = param < litProb;
-    if (isLit && uNightFactor > 0.18) {
+    if (isLit && effNight > 0.18) {
       float flicker = 0.94 + 0.06 * sin(uTime * 2.1 + param * 40.0);
       vec3 warmWin = mix(vec3(0.98, 0.74, 0.32), vec3(1.0, 0.90, 0.62), fract(param * 7.3));
-      albedo = mix(albedo, warmWin, smoothstep(0.18, 0.72, uNightFactor) * flicker);
-      emissive = smoothstep(0.24, 0.88, uNightFactor) * 0.48;
+      albedo = mix(albedo, warmWin, smoothstep(0.18, 0.72, effNight) * flicker);
+      emissive = smoothstep(0.24, 0.88, effNight) * 0.48;
     } else {
-      float glint = sin((vWorldPos.x + vWorldPos.y + vWorldPos.z * 1.6) * 4.5);
-      albedo += vec3(0.10, 0.14, 0.18) * step(0.55, glint) * (1.0 - uNightFactor * 0.55);
+      float glint = sin((mp.x + mp.y + mp.z * 1.6) * 4.5);
+      albedo += vec3(0.10, 0.14, 0.18) * step(0.55, glint) * (1.0 - effNight * 0.55);
     }
   } else if (mat == 11) {
-    // Muro cortina / bóveda acristalada (Torres KIO, Atocha): retícula fina de ventanas con oficinas encendidas aleatorias
-    float uC = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
-    vec2 pane = floor(vec2(uC * 2.4, vWorldPos.z * 2.1));
-    vec2 fPane = fract(vec2(uC * 2.4, vWorldPos.z * 2.1));
+    // Muro cortina / bóveda acristalada
+    float uC = abs(mn.x) > 0.5 ? mp.y : mp.x;
+    vec2 pane = floor(vec2(uC * 2.4, mp.z * 2.1));
+    vec2 fPane = fract(vec2(uC * 2.4, mp.z * 2.1));
     bool mullion = (fPane.x < 0.14 || fPane.y < 0.16);
     if (mullion) {
       albedo *= 0.52;
     } else {
       float seed = hash21(pane + vec2(param * 19.0, 7.3));
-      // param > 0.5 indica bóveda tipo Atocha (brillo cálido suave interior), <= 0.5 oficinas Torres KIO
       if (param > 0.5) {
         vec3 warmVault = vec3(0.88, 0.74, 0.52);
-        albedo = mix(albedo, warmVault, uNightFactor * 0.42);
-        emissive = uNightFactor * 0.18;
-      } else if (uNightFactor > 0.20 && seed < 0.42) {
+        albedo = mix(albedo, warmVault, effNight * 0.42);
+        emissive = effNight * 0.18;
+      } else if (effNight > 0.20 && seed < 0.42) {
         vec3 office = mix(vec3(0.96, 0.78, 0.42), vec3(0.76, 0.92, 1.0), step(0.32, seed));
-        albedo = mix(albedo, office, smoothstep(0.20, 0.75, uNightFactor) * 0.85);
-        emissive = smoothstep(0.25, 0.85, uNightFactor) * 0.36;
+        albedo = mix(albedo, office, smoothstep(0.20, 0.75, effNight) * 0.85);
+        emissive = smoothstep(0.25, 0.85, effNight) * 0.36;
       } else {
-        float glint = sin((vWorldPos.x + vWorldPos.y + vWorldPos.z * 1.4) * 3.8);
-        albedo += vec3(0.08, 0.12, 0.16) * step(0.50, glint) * (1.0 - uNightFactor * 0.45);
+        float glint = sin((mp.x + mp.y + mp.z * 1.4) * 3.8);
+        albedo += vec3(0.08, 0.12, 0.16) * step(0.50, glint) * (1.0 - effNight * 0.45);
       }
     }
   } else if (mat == 5) {
     // Agua viva (ríos, estanques y costa) con ondas turquesas, destellos y anillos de lluvia
-    float wave = sin(vWorldPos.x * 3.4 + uTime * 2.2) * cos(vWorldPos.y * 3.8 - uTime * 1.8);
-    float ripple = sin((vWorldPos.x + vWorldPos.y) * 4.8 + uTime * 2.6);
+    float wave = sin(mp.x * 3.4 + uTime * 2.2) * cos(mp.y * 3.8 - uTime * 1.8);
+    float ripple = sin((mp.x + mp.y) * 4.8 + uTime * 2.6);
     albedo += vec3(0.04, 0.08, 0.11) * wave;
     if (ripple > 0.80 && bv < 0.72) {
       albedo = mix(albedo, vec3(0.92, 0.98, 1.0), 0.52);
       emissive = 0.12;
     }
     if (uRainAmount > 0.1) {
-      vec2 rc = floor(vWorldPos.xy * 1.5);
-      vec2 rf = fract(vWorldPos.xy * 1.5) - 0.5;
+      vec2 rc = floor(mp.xy * 1.5);
+      vec2 rf = fract(mp.xy * 1.5) - 0.5;
       float phase = fract(uTime * 1.45 + hash21(rc));
       float ring = abs(length(rf) - phase * 0.46);
       if (ring < 0.055 && phase < 0.85 && bv < (1.0 - phase) * 0.85) {
@@ -1401,14 +1415,14 @@ void main() {
     }
   } else if (mat == 6) {
     // Follaje con racimos de hojas limpios
-    vec3 cell = floor(vWorldPos * 3.4);
+    vec3 cell = floor(mp * 3.4);
     float lf = (hash21(cell.xy + cell.z * 13.7) - 0.5) * 0.14;
     albedo *= (1.0 + lf);
   } else if (mat == 12) {
     // Azulejo / cerámica vidriada española (brillo especular dithered + retícula fina)
-    float uC = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
-    vec2 tile = floor(vec2(uC * 5.0, vWorldPos.z * 5.0));
-    vec2 ft = fract(vec2(uC * 5.0, vWorldPos.z * 5.0));
+    float uC = abs(mn.x) > 0.5 ? mp.y : mp.x;
+    vec2 tile = floor(vec2(uC * 5.0, mp.z * 5.0));
+    vec2 ft = fract(vec2(uC * 5.0, mp.z * 5.0));
     bool grout = (ft.x < 0.09 || ft.y < 0.09);
     float var = (hash21(tile) - 0.5) * 0.12;
     albedo *= grout ? 0.86 : (1.0 + var);
@@ -1417,10 +1431,10 @@ void main() {
       albedo = mix(albedo, vec3(0.98, 0.99, 1.0), 0.34);
     }
   } else if (mat == 13) {
-    // Vidriera gótica multicolor emplomada (Catedrales de Palma, Segovia, etc.)
-    float uC = abs(n.x) > 0.5 ? vWorldPos.y : vWorldPos.x;
-    vec2 cell = floor(vec2(uC * 4.2, vWorldPos.z * 4.2));
-    vec2 fc = fract(vec2(uC * 4.2, vWorldPos.z * 4.2));
+    // Vidriera gótica/modernista multicolor emplomada
+    float uC = abs(mn.x) > 0.5 ? mp.y : mp.x;
+    vec2 cell = floor(vec2(uC * 4.2, mp.z * 4.2));
+    vec2 fc = fract(vec2(uC * 4.2, mp.z * 4.2));
     bool lead = (fc.x < 0.13 || fc.y < 0.13);
     if (lead) {
       albedo = vec3(0.14, 0.14, 0.18);
@@ -1431,86 +1445,97 @@ void main() {
         : h < 0.75 ? vec3(0.98, 0.78, 0.24)
         : vec3(0.24, 0.78, 0.52);
       albedo = mix(albedo, jewel, 0.72);
-      emissive = mix(0.18, 0.78, smoothstep(0.16, 0.82, uNightFactor));
+      emissive = mix(0.22, 0.82, smoothstep(0.16, 0.82, effNight));
     }
   } else if (mat == 14) {
     // Cal blanca andaluza y mediterránea con micro-relieve cálido artesanal
-    vec3 cell = floor(vWorldPos * 4.5);
+    vec3 cell = floor(mp * 4.5);
     float grain = (hash21(cell.xy + cell.z * 9.3) - 0.5) * 0.055;
     albedo *= (1.0 + grain);
   } else if (mat == 7) {
     // Emisivos puros (farolas, neones, reloj, faros, balizas, fuegos artificiales)
-    float pulse = 0.92 + 0.08 * sin(uTime * 3.5 + vWorldPos.x + vWorldPos.y);
-    float boost = max(0.85, uEmissiveGlow * max(0.5, param) * pulse);
+    float pulse = 0.92 + 0.08 * sin(uTime * 3.5 + mp.x + mp.y);
+    float boost = max(0.88, max(uEmissiveGlow, mix(0.75, 1.25, effNight)) * max(0.5, param) * pulse);
     outColor = vec4(clamp(albedo * boost, 0.0, 1.0), isReflPass ? 1.0 : clamp(0.45 + param * 0.55, 0.0, 1.0));
     outNormal = vec4(n * 0.5 + 0.5, 1.0);
-    float nd = clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
+    float nd = uCubeMode > 0.5 ? clamp((vLinearDepth + 80.0) / 160.0, 0.0, 0.9999) : clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
     float dHi = floor(nd * 255.0) / 255.0;
     float dLo = fract(nd * 255.0);
     outMeta = vec4(dHi, dLo, float(mat) / 16.0, vMat.z);
     return;
   }
 
-  // 1b. Clima dinámico real sobre la arquitectura (nieve acumulada en tejados/árboles/plazas o asfalto mojado con reflejos)
-  if (uSnowAmount > 0.05 && mat != 5 && mat != 4 && mat != 8) {
-    float upMask = smoothstep(0.50, 0.78, n.z);
+  // 1b. Clima dinámico real sobre la arquitectura (nieve acumulada en tejados/árboles/plazas en espacio local!)
+  if (effSnow > 0.05 && mat != 5 && mat != 4 && mat != 8) {
+    float upMask = smoothstep(0.50, 0.78, mn.z);
     if (upMask > 0.01) {
-      float patchNoise = hash21(floor(vWorldPos.xy * 2.2));
-      // Las calzadas conservan rodadas oscuras limpias de coches; tejados, árboles y plazas se cubren de nieve
+      float patchNoise = hash21(floor(mp.xy * 2.2));
       float snowCover = (mat == 3)
-        ? upMask * uSnowAmount * 0.28 * step(0.55, patchNoise)
+        ? upMask * effSnow * 0.28 * step(0.55, patchNoise)
         : (mat == 2 || mat == 6)
-          ? upMask * uSnowAmount * 0.94
-          : upMask * uSnowAmount * (0.72 + 0.22 * patchNoise);
+          ? upMask * effSnow * 0.94
+          : upMask * effSnow * (0.72 + 0.22 * patchNoise);
       if (snowCover > 0.12 && (snowCover > 0.75 || bv < snowCover)) {
-        vec3 snowRGB = vec3(0.92, 0.96, 1.00);
+        vec3 snowRGB = vec3(0.93, 0.97, 1.00);
         albedo = mix(albedo, snowRGB, clamp(snowCover * 1.15, 0.0, 0.94));
       }
     }
-  } else if (uRainAmount > 0.05 && n.z > 0.75 && (mat == 3 || mat == 0 || mat == 2)) {
-    // Superficies mojadas más oscuras + pequeños charcos brillantes
-    float puddle = hash21(floor(vWorldPos.xy * 1.8));
+  } else if (uRainAmount > 0.05 && mn.z > 0.75 && (mat == 3 || mat == 0 || mat == 2)) {
+    float puddle = hash21(floor(mp.xy * 1.8));
     albedo *= mix(1.0, 0.80, uRainAmount);
     if (puddle > 0.72 && bv < 0.65) {
-      float shimmer = 0.5 + 0.5 * sin(uTime * 4.5 + vWorldPos.x * 3.0 + vWorldPos.y * 3.0);
+      float shimmer = 0.5 + 0.5 * sin(uTime * 4.5 + mp.x * 3.0 + mp.y * 3.0);
       albedo = mix(albedo, vec3(0.70, 0.82, 0.96), 0.26 * shimmer * uRainAmount);
     }
   }
 
-  // 2. Iluminación direccional cuantizada con desplazamiento tonal (warm lights / cool shadows) + sombras de nubes
+  // 2. Iluminación direccional cuantizada + luz de relleno de estudio en modo Cubo Rubik
   float ndl = max(0.0, dot(n, uSunDir));
   float shadow = sampleShadow(vLightPos, n, bv);
-  // Sombras suaves de nubes cruzando la ciudad durante el día
   float cloudMask = 0.0;
-  if (!isReflPass && uNightFactor < 0.55 && uRainAmount < 0.25 && mat != 5) {
+  if (!isReflPass && uCubeMode < 0.5 && effNight < 0.55 && uRainAmount < 0.25 && mat != 5) {
     vec2 cp = vWorldPos.xy * 0.085 + vec2(uTime * 0.055, uTime * 0.028);
     float cWave = sin(cp.x * 1.4 + sin(cp.y * 1.1)) * cos(cp.y * 1.25 - cos(cp.x * 0.9));
     float cSoft = smoothstep(0.42, 0.78, cWave);
-    cloudMask = (cSoft > bv * 0.95) ? cSoft * 0.24 * (1.0 - uNightFactor * 1.6) : 0.0;
+    cloudMask = (cSoft > bv * 0.95) ? cSoft * 0.24 * (1.0 - effNight * 1.6) : 0.0;
   }
-  float litNdl = ndl * (1.0 - shadow * 0.78) * (1.0 - cloudMask);
-  float rawL = uAmbient + uDiffuse * litNdl;
+  float litNdl = ndl * (1.0 - shadow * (uCubeMode > 0.5 ? 0.52 : 0.78)) * (1.0 - cloudMask);
+  float fillL = (uCubeMode > 0.5)
+    ? (max(0.0, dot(n, normalize(vec3(0.58, 0.62, -0.38)))) * 0.26 + max(0.0, dot(n, vec3(0.25, -0.82, 0.35))) * 0.16)
+    : 0.0;
+  float tileAmb = (uTileMood.x >= 0.0) ? mix(0.68, 0.36, effNight) : uAmbient;
+  float tileDif = (uTileMood.x >= 0.0) ? mix(0.50, 0.38, effNight) : uDiffuse;
+  float rawL = tileAmb + tileDif * litNdl + fillL * (1.0 - effNight * 0.55);
 
-  // Cuantización fina a 7 bandas con micro-dither suave (aspecto pixel-art artesanal muy limpio)
   float bands = (mat == 8) ? 5.0 : 7.0;
   float qL = floor(clamp(rawL, 0.18, 1.24) * bands + (bv - 0.5) * 0.35) / bands;
   qL = clamp(qL, 0.22, 1.22);
 
   vec3 col = albedo * qL;
 
-  // Desplazamiento tonal en sombras (hacia azul/violeta atmosférico) y luces (hacia crema/oro)
+  // Tinte por cara en modo Cubo "6 Climas / 6 Horarios"
+  if (uTileMood.x >= 0.0) {
+    if (effNight > 0.55) {
+      col *= mix(vec3(1.0), vec3(0.62, 0.70, 0.98), (effNight - 0.55) * 1.35);
+    } else if (uTileMood.z > 0.1) {
+      col = mix(col, col * vec3(1.14, 0.95, 0.76), uTileMood.z * 0.75);
+    } else if (uTileMood.z < -0.1) {
+      col = mix(col, col * vec3(0.90, 0.97, 1.12), (-uTileMood.z) * 0.65);
+    }
+  }
+
   float shadeT = clamp((0.72 - qL) * 1.45, 0.0, 1.0) * uShadowShift;
   col = mix(col, col * (uShadowTint * 1.65 + vec3(0.18)), shadeT);
   float hiT = clamp((qL - 0.84) * 2.2, 0.0, 1.0) * uHighlightShift;
   col = mix(col, mix(col, uHighlightTint, 0.45), hiT);
 
-  // Tinte adicional en sombra proyectada
   if (shadow > 0.5) {
-    col *= mix(vec3(1.0), uCastShadowMul, uShadowStrength * 0.72);
+    col *= mix(vec3(1.0), uCastShadowMul, uShadowStrength * (uCubeMode > 0.5 ? 0.52 : 0.72));
   }
 
-  // 3. Luces puntuales dinámicas 3D (farolas, neones, Cibeles, ventanas y faros de coches en movimiento)
-  if (uLightBoost > 0.03 && uLightCount > 0) {
+  // 3. Luces puntuales dinámicas 3D
+  float effLightBoost = (uTileMood.x >= 0.0) ? max(uLightBoost, mix(0.28, 1.45, effNight)) : uLightBoost;
+  if (effLightBoost > 0.03 && uLightCount > 0) {
     vec3 accLight = vec3(0.0);
     for (int i = 0; i < 64; i++) {
       if (i >= uLightCount) break;
@@ -1523,9 +1548,8 @@ void main() {
       float att = 1.0 - dist / rad;
       att *= att;
       float wrap = max(0.28, dot(n, diff / max(dist, 0.001)) * 0.65 + 0.45);
-      // En lluvia el asfalto mojado refleja con más fuerza farolas y faros
-      float wetBoost = (uRainAmount > 0.1 && (mat == 3 || mat == 0) && n.z > 0.7) ? 1.38 : 1.0;
-      float qAtt = floor((att * wrap * uLightColInt[i].w * uLightBoost * wetBoost + (bv - 0.5) * 0.08) * 6.0) / 6.0;
+      float wetBoost = (uRainAmount > 0.1 && (mat == 3 || mat == 0) && mn.z > 0.7) ? 1.38 : 1.0;
+      float qAtt = floor((att * wrap * uLightColInt[i].w * effLightBoost * wetBoost + (bv - 0.5) * 0.08) * 6.0) / 6.0;
       if (qAtt > 0.0) {
         accLight += uLightColInt[i].rgb * qAtt * 0.60;
       }
@@ -1533,12 +1557,10 @@ void main() {
     col += accLight * (0.55 + 0.45 * albedo);
   }
 
-  // Si es ventana o vidriera iluminada por la noche, respetar su brillo propio
   if (emissive > 0.15) {
-    col = mix(col, albedo * max(1.0, uEmissiveGlow), emissive * 0.85);
+    col = mix(col, albedo * max(1.0, max(uEmissiveGlow, 1.15)), emissive * 0.85);
   }
 
-  // Destello eléctrico de relámpago en clima tormenta
   if (uLightning > 0.02) {
     float upFace = max(0.25, n.z * 0.7 + 0.3);
     col += vec3(0.58, 0.72, 0.96) * uLightning * 0.52 * upFace;
@@ -1546,7 +1568,7 @@ void main() {
 
   outColor = vec4(clamp(col, 0.0, 1.0), isReflPass ? 1.0 : emissive);
   outNormal = vec4(n * 0.5 + 0.5, 1.0);
-  float nd = clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
+  float nd = uCubeMode > 0.5 ? clamp((vLinearDepth + 80.0) / 160.0, 0.0, 0.9999) : clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
   float dHi = floor(nd * 255.0) / 255.0;
   float dLo = fract(nd * 255.0);
   outMeta = vec4(dHi, dLo, float(mat) / 16.0, vMat.z);
@@ -1579,7 +1601,7 @@ uniform vec3 uBgBottom;
 uniform vec3 uCloudLight;
 uniform vec3 uCloudShade;
 uniform vec3 uSunGlow;
-uniform int uSkyMode; // 0=day, 1=sunset, 2=night, 3=crt
+uniform int uSkyMode; // 0=day, 1=sunset, 2=night, 3=crt, 4=studio
 uniform vec3 uOutlineMul;
 uniform vec3 uRimColor;
 uniform float uRimStrength;
@@ -1588,6 +1610,7 @@ uniform int uWeather; // 0=clear, 1=rain, 2=snow
 uniform float uNightFactor;
 uniform int uPaletteMode; // 0=normal, 1=CRT ambar, 2=GameBoy, 3=PICO-8, 4=Endesga32, 5=Postal 1920
 uniform int uPersp;       // 0=isométrica ortográfica, 1=Modo Dron perspectiva 3D
+uniform int uCubeMode;    // 0=tablero plano, 1=Cubo de Rubik 3×3×3 flotante
 uniform float uLightning; // 0..1 pulso de relámpago en tormenta
 uniform float uMistAmount;
 uniform vec3 uMistColor;
@@ -1617,6 +1640,20 @@ float decodeDepth(vec4 meta) {
 }
 
 vec3 renderSky(vec2 px, vec2 uv, float bv) {
+  // Modo Estudio Minimalista: fondo blanco roto cálido + foco suave + sombra de contacto bajo el cubo flotante!
+  if (uSkyMode == 4) {
+    vec2 c = uv - vec2(0.5, 0.52);
+    float rad = length(c * vec2(1.15, 1.0));
+    vec3 bg = mix(uBgTop, uBgBottom, clamp(rad * 1.18, 0.0, 1.0));
+    // Sombra de contacto elíptica suave bajo el cubo/maqueta flotante
+    vec2 sc = (uv - vec2(0.5, 0.145)) / vec2(0.24, 0.052);
+    float sd2 = dot(sc, sc);
+    if (sd2 < 1.35) {
+      float sh = smoothstep(1.35, 0.08, sd2) * (uCubeMode == 1 ? 0.24 : 0.14);
+      bg *= (1.0 - sh);
+    }
+    return floor(bg * 32.0 + (bv - 0.5)) / 32.0;
+  }
   float t = 1.0 - uv.y;
   vec3 sky = (t < 0.54)
     ? mix(uBgTop, uBgMid, t / 0.54)
@@ -1793,20 +1830,30 @@ void main() {
     bool isWater = abs(mat0 - 5.0) < 0.4;
 
     if (isWater) {
-      // 1b. Reflejo planar 3D pixel-art ondulado sobre ríos, estanques y costa
-      float waveShift = floor(sin(px.y * 0.42 + uTime * 3.6 + px.x * 0.05) * 2.1 + 0.5) * invRes.x;
-      vec4 refl = texture(uReflTex, clamp(vUV + vec2(waveShift, 0.0), vec2(0.002), vec2(0.998)));
-      float reflK = mix(0.46, 0.68, uNightFactor);
-      if (refl.a > 0.5) {
-        vec3 tintedRefl = refl.rgb * mix(vec3(0.84, 0.94, 1.0), vec3(0.92, 0.95, 1.04), uNightFactor);
-        col = mix(col, tintedRefl, reflK);
+      if (uCubeMode == 1) {
+        // En Cubo Rubik las caras laterales/inferior no son horizontales: reflejo fresco estilizado!
+        float glint = 0.5 + 0.5 * sin(px.x * 0.22 + px.y * 0.18 + uTime * 3.0);
+        vec3 skyRefl = mix(uBgTop, vec3(0.74, 0.92, 1.0), 0.45);
+        col = mix(col, skyRefl, mix(0.18, 0.28, glint));
+        if (behindObj || silhouetteOut) {
+          col = mix(col, vec3(0.88, 0.97, 1.0), 0.28);
+        }
       } else {
-        vec3 skyRefl = renderSky(vec2(px.x, uRes.y - px.y), vec2(vUV.x, 1.0 - vUV.y), bv);
-        col = mix(col, skyRefl, mix(0.20, 0.34, uNightFactor));
-      }
-      // Línea fina de espuma/orilla donde el agua toca muros o muelles
-      if (behindObj || silhouetteOut) {
-        col = mix(col, vec3(0.86, 0.96, 1.0), 0.24 * (1.0 - uNightFactor * 0.5));
+        // 1b. Reflejo planar 3D pixel-art ondulado sobre ríos, estanques y costa
+        float waveShift = floor(sin(px.y * 0.42 + uTime * 3.6 + px.x * 0.05) * 2.1 + 0.5) * invRes.x;
+        vec4 refl = texture(uReflTex, clamp(vUV + vec2(waveShift, 0.0), vec2(0.002), vec2(0.998)));
+        float reflK = mix(0.46, 0.68, uNightFactor);
+        if (refl.a > 0.5) {
+          vec3 tintedRefl = refl.rgb * mix(vec3(0.84, 0.94, 1.0), vec3(0.92, 0.95, 1.04), uNightFactor);
+          col = mix(col, tintedRefl, reflK);
+        } else {
+          vec3 skyRefl = renderSky(vec2(px.x, uRes.y - px.y), vec2(vUV.x, 1.0 - vUV.y), bv);
+          col = mix(col, skyRefl, mix(0.20, 0.34, uNightFactor));
+        }
+        // Línea fina de espuma/orilla donde el agua toca muros o muelles
+        if (behindObj || silhouetteOut) {
+          col = mix(col, vec3(0.86, 0.96, 1.0), 0.24 * (1.0 - uNightFactor * 0.5));
+        }
       }
     } else if (!isEmissive) {
       if (silhouetteOut || depthEdge || (isActor && groupEdge)) {
@@ -1816,7 +1863,7 @@ void main() {
       } else if (behindObj) {
         // Oclusión ambiental de contacto sutil
         col *= mix(vec3(1.0), uOutlineMul, 0.52);
-      } else if (normalHi && norm0.z > 0.55) {
+      } else if (normalHi && (uCubeMode == 1 ? dot(norm0, vec3(-0.35, -0.35, 0.85)) > 0.2 : norm0.z > 0.55)) {
         // Bisel luminoso 1px en aristas superiores de piedra/tejados/ventanas
         col = mix(col, uRimColor, uRimStrength * 0.72);
       } else if (normalCrease) {
@@ -2029,20 +2076,23 @@ export class WebGLVoxelEngine {
     this.geomProg = this._createProgram(GEOM_VS, GEOM_FS);
     this.postProg = this._createProgram(POST_VS, POST_FS);
 
-    this.uShadow = this._getUniforms(this.shadowProg, ['uLightVP', 'uTileOffset', 'uTime']);
+    this.uShadow = this._getUniforms(this.shadowProg, ['uLightVP', 'uModel', 'uTime']);
     this.uGeom = this._getUniforms(this.geomProg, [
-      'uVP', 'uLightVP', 'uTileOffset', 'uTime', 'uCamForward', 'uReflectZ', 'uShadowMap',
+      'uVP', 'uLightVP', 'uModel', 'uTime', 'uCamForward', 'uReflectZ', 'uShadowMap',
       'uSunDir', 'uAmbient', 'uDiffuse', 'uShadowTint', 'uShadowShift',
       'uHighlightTint', 'uHighlightShift', 'uCastShadowMul', 'uShadowStrength',
       'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uSnowAmount', 'uRainAmount', 'uLightning',
+      'uCubeMode', 'uTileMood',
       'uLightCount', 'uLightPosRad', 'uLightColInt',
     ]);
     this.uPost = this._getUniforms(this.postProg, [
       'uColorTex', 'uNormalTex', 'uMetaTex', 'uReflTex', 'uRes', 'uTime',
       'uBgTop', 'uBgMid', 'uBgBottom', 'uCloudLight', 'uCloudShade', 'uSunGlow',
       'uSkyMode', 'uOutlineMul', 'uRimColor', 'uRimStrength',
-      'uBloomStrength', 'uWeather', 'uNightFactor', 'uPaletteMode', 'uPersp', 'uLightning', 'uMistAmount', 'uMistColor', 'uSunPos',
+      'uBloomStrength', 'uWeather', 'uNightFactor', 'uPaletteMode', 'uPersp', 'uCubeMode', 'uLightning', 'uMistAmount', 'uMistColor', 'uSunPos',
     ]);
+    this._idMat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    this._tmpMat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
     this.emptyVAO = gl.createVertexArray();
     this._initShadowFBO();
@@ -2240,29 +2290,29 @@ export class WebGLVoxelEngine {
   }
 
   /**
-   * Renderiza el mundo completo (tiles estáticos con offset + malla dinámica animada + reflejos planares + luces + cielo + post).
+   * Renderiza el mundo completo (tiles estáticos con offset o mat4 + malla dinámica + reflejos + luces + cielo + post).
    */
-  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [], waterLevel = 0.18, mistBoost = 0, shadowExtent = 30 }) {
+  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [], waterLevel = 0.18, mistBoost = 0, shadowExtent = 30, isCube = false }) {
     const gl = this.gl;
     const aspect = this.w / this.h;
     const halfH = camera.orthoHalfH ?? 14.0;
     const halfW = halfH * aspect;
 
-    // Cámara isométrica ortográfica o Cámara Perspectiva 3D real (Modo Dron)
+    // Cámara isométrica ortográfica o Cámara Perspectiva 3D real (Modo Dron / Cubo Rubik)
     const yaw = camera.yaw ?? Math.PI * 0.25;
     const pitch = camera.pitch ?? 0.615;
     const target = camera.target || [0, 0, 1.0];
     const isPersp = !!camera.perspective;
     const fovRad = camera.fov ?? (42 * Math.PI / 180);
-    const dist = isPersp ? (camera.dist ?? Math.max(12.0, halfH * 1.95)) : 62.0;
+    const dist = isPersp ? (camera.dist ?? Math.max(12.0, halfH * 1.95)) : (isCube ? 92.0 : 62.0);
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
     const camDir = [Math.sin(yaw) * cosP, Math.cos(yaw) * cosP, sinP];
     const eye = [target[0] + camDir[0] * dist, target[1] + camDir[1] * dist, target[2] + camDir[2] * dist];
     const camForward = [-camDir[0], -camDir[1], -camDir[2]];
 
     const proj = isPersp
-      ? mat4Perspective(fovRad, aspect, 0.8, 190.0)
-      : mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, 140.0);
+      ? mat4Perspective(fovRad, aspect, isCube ? 1.5 : 0.8, isCube ? 280.0 : 190.0)
+      : mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, isCube ? 220.0 : 140.0);
     const view = mat4LookAt(eye, target, [0, 0, 1]);
     const vp = mat4Mul(proj, view);
     // Texel snapping sutil en cámara ortográfica para reducir el shimmer sub-píxel
@@ -2279,9 +2329,10 @@ export class WebGLVoxelEngine {
     const sd = theme.sunDir;
     const sLen = Math.hypot(sd[0], sd[1], sd[2]) || 1;
     const sunDir = [sd[0] / sLen, sd[1] / sLen, sd[2] / sLen];
-    const lightEye = [sunDir[0] * 55, sunDir[1] * 55, sunDir[2] * 55];
+    const lightDist = isCube ? 78 : 55;
+    const lightEye = [sunDir[0] * lightDist, sunDir[1] * lightDist, sunDir[2] * lightDist];
     const lightView = mat4LookAt(lightEye, [0, 0, 0], [0, 0, 1]);
-    const lightProj = mat4Ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 4, 130);
+    const lightProj = mat4Ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 4, isCube ? 190 : 130);
     const lightVP = mat4Mul(lightProj, lightView);
 
     // Subir geometría dinámica de actores/tráfico del frame actual
@@ -2292,23 +2343,35 @@ export class WebGLVoxelEngine {
       gl.bufferData(gl.ARRAY_BUFFER, dynamicBuilder.getSlice(), gl.DYNAMIC_DRAW);
     }
 
-    // Recopilar y priorizar hasta 64 luces más cercanas a camera.target (clave en Mega España 4×4!)
+    // Recopilar y priorizar hasta 64 luces más cercanas a camera.target (transformadas por uModel en modo Cubo!)
     const allLights = [];
     const tx = target[0], ty = target[1], tz = target[2];
     if (dynamicBuilder) {
       for (const L of dynamicBuilder.lights) {
         const dx = L.x - tx, dy = L.y - ty, dz = L.z - tz;
-        // Bonus de prioridad a fuegos artificiales y faros en movimiento
         allLights.push({ x: L.x, y: L.y, z: L.z, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - 160 });
       }
     }
     for (const d of staticDraws) {
       if (!d.visible || !d.mesh?.lights) continue;
-      const [ox, oy, oz] = d.offset;
-      for (const L of d.mesh.lights) {
-        const wx = L.x + ox, wy = L.y + oy, wz = L.z + oz;
-        const dx = wx - tx, dy = wy - ty, dz = wz - tz;
-        allLights.push({ x: wx, y: wy, z: wz, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - L.intensity * 18 });
+      if (d.model) {
+        const m = d.model;
+        const moodNightBonus = (d.mood && d.mood[0] > 0.5) ? -420 : 0;
+        for (const L of d.mesh.lights) {
+          const wx = m[0] * L.x + m[4] * L.y + m[8] * L.z + m[12];
+          const wy = m[1] * L.x + m[5] * L.y + m[9] * L.z + m[13];
+          const wz = m[2] * L.x + m[6] * L.y + m[10] * L.z + m[14];
+          // Priorizar luces del lado visible de la cámara en modo cubo
+          const dx = wx - eye[0], dy = wy - eye[1], dz = wz - eye[2];
+          allLights.push({ x: wx, y: wy, z: wz, r: L.radius * 0.95, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - L.intensity * 30 + moodNightBonus });
+        }
+      } else {
+        const [ox, oy, oz] = d.offset;
+        for (const L of d.mesh.lights) {
+          const wx = L.x + ox, wy = L.y + oy, wz = L.z + oz;
+          const dx = wx - tx, dy = wy - ty, dz = wz - tz;
+          allLights.push({ x: wx, y: wy, z: wz, r: L.radius, rgb: L.rgb, inten: L.intensity, score: dx * dx + dy * dy + dz * dz - L.intensity * 18 });
+        }
       }
     }
     for (const L of extraLights) {
@@ -2332,6 +2395,18 @@ export class WebGLVoxelEngine {
       this.lightColIntBuf[o + 3] = L.inten;
     }
 
+    const bindDrawMat = (loc, d) => {
+      if (d.model) {
+        gl.uniformMatrix4fv(loc, false, d.model);
+      } else {
+        const m = this._tmpMat;
+        m[12] = d.offset[0];
+        m[13] = d.offset[1];
+        m[14] = d.offset[2];
+        gl.uniformMatrix4fv(loc, false, m);
+      }
+    };
+
     /* ---------- PASO 1: SHADOW MAP 2048×2048 ---------- */
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
@@ -2347,12 +2422,12 @@ export class WebGLVoxelEngine {
 
     for (const d of staticDraws) {
       if (!d.visible || !d.mesh || d.mesh.vertCount === 0) continue;
-      gl.uniform3f(this.uShadow.uTileOffset, d.offset[0], d.offset[1], d.offset[2]);
+      bindDrawMat(this.uShadow.uModel, d);
       gl.bindVertexArray(d.mesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, d.mesh.vertCount);
     }
     if (dynVerts > 0) {
-      gl.uniform3f(this.uShadow.uTileOffset, 0, 0, 0);
+      gl.uniformMatrix4fv(this.uShadow.uModel, false, this._idMat);
       gl.bindVertexArray(this.dynVAO);
       gl.drawArrays(gl.TRIANGLES, 0, dynVerts);
     }
@@ -2369,6 +2444,7 @@ export class WebGLVoxelEngine {
     gl.uniform1f(this.uGeom.uTime, time);
     gl.uniform3fv(this.uGeom.uCamForward, camForward);
     gl.uniform1f(this.uGeom.uReflectZ, -999.0);
+    gl.uniform1f(this.uGeom.uCubeMode, isCube ? 1.0 : 0.0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
@@ -2399,12 +2475,18 @@ export class WebGLVoxelEngine {
     const drawAllGeom = () => {
       for (const d of staticDraws) {
         if (!d.visible || !d.mesh || d.mesh.vertCount === 0) continue;
-        gl.uniform3f(this.uGeom.uTileOffset, d.offset[0], d.offset[1], d.offset[2]);
+        bindDrawMat(this.uGeom.uModel, d);
+        if (d.mood) {
+          gl.uniform3f(this.uGeom.uTileMood, d.mood[0], d.mood[1], d.mood[2]);
+        } else {
+          gl.uniform3f(this.uGeom.uTileMood, -1.0, -1.0, 0.0);
+        }
         gl.bindVertexArray(d.mesh.vao);
         gl.drawArrays(gl.TRIANGLES, 0, d.mesh.vertCount);
       }
       if (dynVerts > 0) {
-        gl.uniform3f(this.uGeom.uTileOffset, 0, 0, 0);
+        gl.uniformMatrix4fv(this.uGeom.uModel, false, this._idMat);
+        gl.uniform3f(this.uGeom.uTileMood, -1.0, -1.0, 0.0);
         gl.bindVertexArray(this.dynVAO);
         gl.drawArrays(gl.TRIANGLES, 0, dynVerts);
       }
@@ -2412,15 +2494,17 @@ export class WebGLVoxelEngine {
 
     drawAllGeom();
 
-    /* ---------- PASO 2B: REFLEJOS PLANARES 3D EN AGUA ---------- */
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFBO);
-    gl.viewport(0, 0, this.w, this.h);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.cullFace(gl.FRONT);
-    gl.uniform1f(this.uGeom.uReflectZ, waterLevel);
-    drawAllGeom();
-    gl.cullFace(gl.BACK);
+    /* ---------- PASO 2B: REFLEJOS PLANARES 3D EN AGUA (solo en tablero plano) ---------- */
+    if (!isCube) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFBO);
+      gl.viewport(0, 0, this.w, this.h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.cullFace(gl.FRONT);
+      gl.uniform1f(this.uGeom.uReflectZ, waterLevel);
+      drawAllGeom();
+      gl.cullFace(gl.BACK);
+    }
 
     /* ---------- PASO 3: POST-PROCESO PIXEL-ART + REFLEJOS + NIEBLA + BLOOM ---------- */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2452,7 +2536,7 @@ export class WebGLVoxelEngine {
     gl.uniform3f(this.uPost.uCloudShade, theme.cloudShade[0] / 255, theme.cloudShade[1] / 255, theme.cloudShade[2] / 255);
     gl.uniform3f(this.uPost.uSunGlow, theme.sunGlow[0] / 255, theme.sunGlow[1] / 255, theme.sunGlow[2] / 255);
 
-    const skyMap = { day: 0, sunset: 1, night: 2, crt: 3 };
+    const skyMap = { day: 0, sunset: 1, night: 2, crt: 3, studio: 4 };
     gl.uniform1i(this.uPost.uSkyMode, skyMap[theme.skyMode] ?? 0);
     gl.uniform3fv(this.uPost.uOutlineMul, theme.outlineMul);
     gl.uniform3f(this.uPost.uRimColor, theme.rimColor[0] / 255, theme.rimColor[1] / 255, theme.rimColor[2] / 255);
@@ -2462,11 +2546,14 @@ export class WebGLVoxelEngine {
     gl.uniform1f(this.uPost.uNightFactor, theme.nightFactor);
     gl.uniform1i(this.uPost.uPaletteMode, theme.paletteMode ?? (theme.monoRamp ? 1 : 0));
     gl.uniform1i(this.uPost.uPersp, isPersp ? 1 : 0);
+    gl.uniform1i(this.uPost.uCubeMode, isCube ? 1 : 0);
     gl.uniform1f(this.uPost.uLightning, lightning);
 
-    // Neblina atmosférica sutil (cálida en atardecer, fresca alpina/lluvia/nieve en montaña o ríos)
-    const baseMist = weather === 'storm' ? 0.38 : weather === 'rain' ? 0.32 : weather === 'snow' ? 0.28 : theme.skyMode === 'sunset' ? 0.20 : theme.skyMode === 'night' ? 0.14 : 0.12;
-    gl.uniform1f(this.uPost.uMistAmount, Math.min(0.45, baseMist + mistBoost));
+    // Neblina atmosférica sutil (desactivada en fondo Estudio / Cubo para silueta nítida)
+    const baseMist = (isCube || theme.skyMode === 'studio')
+      ? 0.0
+      : (weather === 'storm' ? 0.38 : weather === 'rain' ? 0.32 : weather === 'snow' ? 0.28 : theme.skyMode === 'sunset' ? 0.20 : theme.skyMode === 'night' ? 0.14 : 0.12);
+    gl.uniform1f(this.uPost.uMistAmount, isCube ? 0.0 : Math.min(0.45, baseMist + mistBoost));
     const mistRGB = weather === 'storm' ? [118, 138, 174]
       : weather === 'rain' ? [150, 174, 204]
       : weather === 'snow' ? [216, 228, 244]

@@ -103,6 +103,39 @@ export const STYLES = {
     monoRamp: null,
   },
 
+  'estudio': {
+    id: 'estudio',
+    name: 'Estudio Minimal',
+    short: 'Estudio',
+    pageBg: '#ece8df',
+    bgTop: [244, 241, 235],
+    bgMid: [236, 232, 224],
+    bgBottom: [222, 217, 207],
+    cloudLight: [255, 255, 255],
+    cloudShade: [230, 226, 218],
+    sunGlow: [255, 252, 244],
+    skyMode: 'studio',
+    sunDir: [-0.52, -0.36, 0.77],
+    ambient: 0.72,
+    diffuse: 0.48,
+    shadowTint: [78, 84, 114],
+    shadowShift: 0.20,
+    highlightTint: [255, 250, 234],
+    highlightShift: 0.16,
+    rimColor: [255, 252, 242],
+    rimStrength: 0.26,
+    outlineMul: [0.64, 0.64, 0.70],
+    castShadowMul: [0.68, 0.69, 0.76],
+    shadowStrength: 0.85,
+    lightBoost: 0.36,
+    emissiveGlow: 0.85,
+    bloomStrength: 0.28,
+    nightFactor: 0.0,
+    stars: false,
+    scanlines: false,
+    monoRamp: null,
+  },
+
   'crt-ambar': {
     id: 'crt-ambar',
     name: 'CRT Ámbar',
@@ -282,7 +315,7 @@ export const STYLES = {
   },
 };
 
-export const STYLE_ORDER = ['sol-agosto', 'hora-dorada', 'noche-verbena', 'crt-ambar'];
+export const STYLE_ORDER = ['sol-agosto', 'hora-dorada', 'noche-verbena', 'estudio', 'crt-ambar'];
 export const RETRO_STYLE_IDS = ['crt-ambar', 'gameboy', 'pico8', 'endesga32', 'postal-sepia'];
 
 const lerp = (a, b, t) => a + (b - a) * t;

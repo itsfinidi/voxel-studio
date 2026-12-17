@@ -1,5 +1,5 @@
 /**
- * Voxel Studio v5.0 — Orquestador Multi-Modo (10 Ciudades · Mapa de España · Modo Dron 3D · Mega 4×4)
+ * Voxel Studio v7.0 — Orquestador Multi-Modo (Cubo Rubik 3×3×3 · 18 Ciudades · Mapa · Dron 3D · 6 Climas)
  */
 
 import { VoxelCanvas } from './raster.js';
@@ -7,6 +7,7 @@ import { ModularCityWorld } from './world.js';
 import { StudioAudio } from './audio.js';
 import { computeStormLightning } from './webgl-voxel.js';
 import { ALL_TILES, CITY_GEO, CITY_LIST, CITY_MAP, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
+import { RUBIK_MOVES, RUBIK_PRESETS } from './rubik.js';
 import { hitTestSpainMap, renderSpainMap } from './spain-map.js';
 import { RETRO_STYLE_IDS, STYLES, STYLE_ORDER } from './styles.js';
 import * as plazaToros from './scenes/plaza-toros.js';
@@ -61,20 +62,26 @@ export function mountStudio() {
   const gridEl = document.getElementById('grid');
   const cityHud = document.getElementById('city-hud');
   const mixPanel = document.getElementById('mix-panel');
+  const rubikPanel = document.getElementById('rubik-panel');
   const mapOverlay = document.getElementById('map-overlay');
   const mapCanvas = document.getElementById('map-canvas');
   const mapCtx = mapCanvas ? mapCanvas.getContext('2d', { alpha: false }) : null;
   const audio = new StudioAudio();
 
-  const validViews = ['city', 'mix', 'reel', 'mix-reel', 'gallery', 'quadA', 'quadB', 'styles', 'hero'];
+  const validViews = ['rubik', 'rubik-loop', 'city', 'mix', 'reel', 'mix-reel', 'gallery', 'quadA', 'quadB', 'styles', 'hero'];
   const urlHour = params.has('hour') ? parseFloat(params.get('hour')) : null;
+  const defaultView = params.has('city') && !params.has('view') ? 'city' : 'rubik';
+  const initView = validViews.includes(params.get('view')) ? params.get('view') : defaultView;
+  const initCube = RUBIK_PRESETS[params.get('cube')] ? params.get('cube') : 'nuevas';
+  const defaultStyle = initView === 'rubik' ? 'estudio' : 'hora-dorada';
   const state = {
-    view: validViews.includes(params.get('view')) ? params.get('view') : 'city',
-    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'segovia',
+    view: initView,
+    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'ronda',
+    rubikPreset: initCube,
     tileId: params.get('tile') || 'all',
     assemble: ['assembled', 'exploded', 'single'].includes(params.get('assemble')) ? params.get('assemble') : 'assembled',
     sceneId: SCENE_MAP[params.get('scene')] ? params.get('scene') : 'sagrada-familia',
-    styleId: STYLES[params.get('style')] ? params.get('style') : 'hora-dorada',
+    styleId: STYLES[params.get('style')] ? params.get('style') : defaultStyle,
     todHour: Number.isFinite(urlHour) ? urlHour : null,
     timelapse: params.get('timelapse') === '1',
     weather: ['auto', 'clear', 'rain', 'storm', 'snow'].includes(params.get('weather')) ? params.get('weather') : 'clear',
@@ -106,20 +113,30 @@ export function mountStudio() {
   let lastCityRender = null;
 
   function isWebGLView() {
-    return state.view === 'city' || state.view === 'mix' || state.view === 'reel' || state.view === 'mix-reel';
+    return state.view === 'rubik' || state.view === 'rubik-loop' || state.view === 'city' || state.view === 'mix' || state.view === 'reel' || state.view === 'mix-reel';
   }
   function isReelView() {
-    return state.view === 'reel' || state.view === 'mix-reel';
+    return state.view === 'reel' || state.view === 'mix-reel' || state.view === 'rubik-loop';
   }
 
   function getCityPlaqueText() {
     if (isReelView() && lastCityRender?.reelMeta?.plaqueText) {
       return lastCityRender.reelMeta.plaqueText;
     }
+    if (state.view === 'rubik' || state.view === 'rubik-loop') {
+      const p = RUBIK_PRESETS[state.rubikPreset] || RUBIK_PRESETS.nuevas;
+      if (state.view === 'rubik' && cityWorld?.rubik?.dailyMode) {
+        return cityWorld.rubik.dailySolved
+          ? `RETO DIARIO RESUELTO · ${cityWorld.rubik.dailyMoves} MOVIMIENTOS`
+          : `RETO DIARIO #${cityWorld.rubik.dailyDateTag} · CUBO ESPAÑA`;
+      }
+      const retroTag = RETRO_STYLE_IDS.includes(state.styleId) ? ` · ${STYLES[state.styleId].name.toUpperCase()}` : '';
+      return `${p.name.toUpperCase()}${retroTag}`;
+    }
     if (state.view === 'mix') {
       const pName = (cityWorld?.mixPresetName || 'SANDBOX').toUpperCase();
       if (cityWorld?.mixGridSize === 4) {
-        return pName.includes('4×4') ? `${pName} · 14 CIUDADES` : `MEGA ESPAÑA 4×4 · ${pName}`;
+        return pName.includes('4×4') ? `${pName} · 18 CIUDADES` : `MEGA ESPAÑA 4×4 · ${pName}`;
       }
       return `MEZCLA TU ESPAÑA 3×3 · ${pName}`;
     }
@@ -127,7 +144,7 @@ export function mountStudio() {
       ? lastCityRender.cityId
       : state.cityId;
     const city = CITY_MAP[activeCityId];
-    if (!city) return 'SEGOVIA';
+    if (!city) return 'RONDA';
     if (state.view === 'city' && state.tileId !== 'all') {
       const tDef = city.tiles.find(t => t.id === state.tileId);
       if (tDef) return `${city.name.toUpperCase()} · ${tDef.title.toUpperCase()}`;
@@ -286,6 +303,14 @@ export function mountStudio() {
 
     cityCanvas = canvas;
     cityWorld = new ModularCityWorld(canvas, w, h);
+    cityWorld.rubik.loadPreset(state.rubikPreset);
+    cityWorld.rubik.onSnapSound = p => audio.playRubikClack(p);
+    cityWorld.rubik.onSolved = () => {
+      audio.playChime();
+      audio.playFireworkPop();
+      state.fireworks = true;
+      syncUI();
+    };
 
     if (urlMixSlots && urlMixSlots.length > 0) {
       cityWorld.setMixKeysFromArray(urlMixSlots, urlMixGrid, 'Compartida');
@@ -451,6 +476,23 @@ export function mountStudio() {
         orbit: state.orbit,
         demo: state.demo,
       });
+      // En modo Rubik aplicamos zoomBias sobre la distancia de cámara para acercarse a micro-detalles!
+      if (state.view === 'rubik' && state.zoomBias !== 1.0) {
+        const savedDist = cityWorld.lastCamera.dist;
+        const zoomCam = { ...cityWorld.lastCamera, dist: Math.max(42.0, Math.min(126.0, savedDist * state.zoomBias)) };
+        cityWorld.engine.render({
+          camera: zoomCam,
+          theme: lastCityRender.theme,
+          weather: state.weather === 'auto' ? 'clear' : state.weather,
+          time: state.time,
+          staticDraws: cityWorld.rubik.buildStaticDraws(state.time),
+          dynamicBuilder: cityWorld.dynBuilder,
+          waterLevel: 0.18,
+          mistBoost: 0.0,
+          shadowExtent: 42,
+          isCube: true,
+        });
+      }
       if (state.view === 'city' || state.view === 'mix') cityWorld.camHalfH = savedHalfH;
       updateThemeChrome(lastCityRender.theme);
 
@@ -465,7 +507,7 @@ export function mountStudio() {
             hoveredCityId: reelMapIntro ? null : state.hoveredMapCity,
             revealProgress: reelMapIntro ? lastCityRender.reelMeta.mapProgress : 1.0,
             subtitle: reelMapIntro
-              ? 'VOXEL STUDIO 6.0 · 14 CIUDADES DE ESPAÑA · 126 PIEZAS'
+              ? 'VOXEL STUDIO 7.0 · 18 CIUDADES DE ESPAÑA · 162 PIEZAS · 3 CUBOS'
               : 'CLIC EN CUALQUIER CIUDAD (PENÍNSULA, BALEARES O CANARIAS) PARA ENSAMBLAR',
           });
         }
@@ -475,6 +517,17 @@ export function mountStudio() {
         const hidePlaque = state.mapOpen || reelMapIntro || (isReelView() && !!lastCityRender?.reelMeta?.endCard);
         cityPlaqueEl.style.display = hidePlaque ? 'none' : '';
         cityPlaqueEl.textContent = `·  ${getCityPlaqueText()}  ·`;
+      }
+      const dailyBox = document.getElementById('rubik-daily-box');
+      const dailyStatus = document.getElementById('rubik-daily-status');
+      if (dailyBox && dailyStatus && state.view === 'rubik' && cityWorld?.rubik?.dailyMode) {
+        dailyBox.classList.remove('hidden');
+        const secs = Math.floor(cityWorld.rubik.dailyElapsed);
+        dailyStatus.textContent = cityWorld.rubik.dailySolved
+          ? `🏆 RESUELTO · ${cityWorld.rubik.dailyMoves} mov · ${secs}s`
+          : `Reto #${cityWorld.rubik.dailyDateTag} · ${cityWorld.rubik.dailyMoves} mov · ${secs}s`;
+      } else if (dailyBox) {
+        dailyBox.classList.add('hidden');
       }
       const todLabel = document.getElementById('tod-label');
       const todSlider = document.getElementById('tod-slider');
@@ -486,6 +539,10 @@ export function mountStudio() {
         const camTag = state.drone ? 'DRON 3D · ' : '';
         if (state.mapOpen) {
           cityHud.style.display = 'none';
+        } else if (state.view === 'rubik') {
+          cityHud.style.display = '';
+          const topCity = CITY_MAP[cityWorld.rubik.getTopFaceCityId()]?.name || 'Ronda';
+          cityHud.textContent = `CUBO RUBIK 3×3×3 · Arriba: ${topCity} · Arrastra 360° · Rueda zoom · Teclas U/D/R/L/F/B`;
         } else if (state.view === 'mix') {
           cityHud.style.display = '';
           const slotDefs = cityWorld.getActiveMixSlots();
@@ -552,8 +609,8 @@ export function mountStudio() {
         hoveredCityId: reelMapIntro ? null : state.hoveredMapCity,
         revealProgress: reelMapIntro ? lastCityRender.reelMeta.mapProgress : 1.0,
         subtitle: reelMapIntro
-          ? 'VOXEL STUDIO 6.0 · 14 CIUDADES DE ESPAÑA · 126 PIEZAS MODULARES'
-          : '14 CIUDADES DE ESPAÑA · 126 PIEZAS MODULARES · TOUR DRON 3D · PALETAS RETRO',
+          ? 'VOXEL STUDIO 7.0 · 18 CIUDADES DE ESPAÑA · 162 PIEZAS · 3 CUBOS'
+          : '18 CIUDADES DE ESPAÑA · 162 PIEZAS · 3 CUBOS RUBIK · TOUR DRON 3D',
       });
       if (recording) {
         const sec = Math.floor((performance.now() - recStartMs) / 1000);
@@ -628,9 +685,34 @@ export function mountStudio() {
   function exportPNG() {
     blitComposite();
     const a = document.createElement('a');
-    a.download = `voxel-studio-v6-${state.mapOpen ? 'mapa-espana' : (state.view === 'mix' ? 'mezcla-espana' : state.cityId)}.png`;
+    a.download = `voxel-studio-v7-${state.mapOpen ? 'mapa-espana' : (state.view === 'rubik' ? `cubo-${state.rubikPreset}` : state.view === 'mix' ? 'mezcla-espana' : state.cityId)}.png`;
     a.href = compCanvas.toDataURL('image/png');
     a.click();
+  }
+
+  let loopStopTimer = null;
+  function recordRubikLoop6s() {
+    if (recording) return;
+    if (typeof MediaRecorder === 'undefined' || !compCanvas.captureStream) {
+      alert('Tu navegador no soporta MediaRecorder sobre Canvas.');
+      return;
+    }
+    const prevView = state.view;
+    state.view = 'rubik-loop';
+    state.reelTime = 0;
+    syncUI();
+    renderFrame();
+    toggleRecord();
+    const loopBtn = document.getElementById('btn-rubik-loop');
+    if (loopBtn) loopBtn.classList.add('recording');
+    clearTimeout(loopStopTimer);
+    loopStopTimer = setTimeout(() => {
+      if (recording) toggleRecord();
+      state.view = prevView === 'rubik-loop' ? 'rubik' : prevView;
+      if (loopBtn) loopBtn.classList.remove('recording');
+      syncUI();
+      renderFrame();
+    }, 6050);
   }
 
   function toggleRecord() {
@@ -655,7 +737,7 @@ export function mountStudio() {
       const blob = new Blob(recChunks, { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.download = `voxel-studio-v6-${state.view}-${state.cityId}.webm`;
+      a.download = `voxel-studio-v7-${state.view}-${state.view === 'rubik' ? state.rubikPreset : state.cityId}.webm`;
       a.href = url;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -698,7 +780,7 @@ export function mountStudio() {
 
     ensureLayout();
     if (isWebGLView() && cityWorld) {
-      cityWorld.update(dt, state.view === 'mix');
+      cityWorld.update(dt, state.view === 'mix', state.view === 'rubik');
     } else {
       const visibleIds = new Set();
       for (let i = 0; i < slots.length; i++) {
@@ -719,7 +801,7 @@ export function mountStudio() {
   let pinchStartDist = 0, pinchStartZoom = 1.0, pinchStartAng = 0, pinchStartYaw = 0;
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('#bar') || e.target.closest('#mix-panel') || e.target.closest('#map-overlay')) return;
+    if (e.target.closest('#bar') || e.target.closest('#mix-panel') || e.target.closest('#rubik-panel') || e.target.closest('#map-overlay')) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 2) {
       const pts = [...activePointers.values()];
@@ -755,7 +837,9 @@ export function mountStudio() {
     const dy = e.clientY - dragStartY;
     if (Math.abs(dx) > 5 || Math.abs(dy) > 5) draggingMoved = true;
     state.yawOffset = dragStartYaw + dx * 0.008;
-    state.pitchOffset = Math.max(-0.30, Math.min(0.42, dragStartPitch + dy * 0.005));
+    const minP = state.view === 'rubik' ? -1.42 : -0.30;
+    const maxP = state.view === 'rubik' ?  0.72 :  0.42;
+    state.pitchOffset = Math.max(minP, Math.min(maxP, dragStartPitch + dy * 0.0055));
   });
   const endPointer = e => {
     activePointers.delete(e.pointerId);
@@ -765,7 +849,7 @@ export function mountStudio() {
   window.addEventListener('pointercancel', endPointer);
 
   stage.addEventListener('wheel', e => {
-    if (state.view !== 'city' && state.view !== 'mix') return;
+    if (state.view !== 'city' && state.view !== 'mix' && state.view !== 'rubik') return;
     e.preventDefault();
     state.zoomBias = Math.max(0.42, Math.min(1.55, state.zoomBias * (e.deltaY > 0 ? 1.08 : 0.92)));
   }, { passive: false });
@@ -776,12 +860,14 @@ export function mountStudio() {
     document.querySelectorAll('[data-assemble]').forEach(b => b.classList.toggle('active', b.dataset.assemble === state.assemble));
     document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', state.todHour === null && b.dataset.style === state.styleId));
     document.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('active', b.dataset.weather === state.weather));
+    document.querySelectorAll('[data-rubik-preset]').forEach(b => b.classList.toggle('active', b.dataset.rubikPreset === state.rubikPreset));
 
     const grpCity = document.getElementById('grp-city');
     const grpV1 = document.getElementById('grp-v1');
     if (grpCity) grpCity.classList.toggle('hidden', state.view !== 'city' && state.view !== 'mix');
     if (grpV1) grpV1.classList.toggle('hidden', isWebGLView());
     if (mixPanel) mixPanel.classList.toggle('hidden', state.view !== 'mix');
+    if (rubikPanel) rubikPanel.classList.toggle('hidden', state.view !== 'rubik');
 
     const tileSel = document.getElementById('tile-select');
     if (tileSel) tileSel.style.display = state.view === 'mix' ? 'none' : '';
@@ -801,7 +887,8 @@ export function mountStudio() {
         madrid: 'Km 0', barcelona: 'Sagrada', sevilla: 'Giralda', bilbao: 'Gugg',
         valencia: 'Hemisfèric', granada: 'Alhambra', sansebastian: 'La Concha', toledo: 'Alcázar',
         santiago: 'Obradoiro', zaragoza: 'El Pilar', segovia: 'Acueducto', cordoba: 'Mezquita',
-        palma: 'La Seu', tenerife: 'Auditorio',
+        palma: 'La Seu', tenerife: 'Auditorio', ronda: 'El Tajo', salamanca: 'Plaza Mayor',
+        malaga: 'Alcazaba', merida: 'Teatro',
       };
       singleBtn.textContent = state.view === 'mix' ? 'Centro' : (labels[state.cityId] || 'Centro');
     }
@@ -868,6 +955,11 @@ export function mountStudio() {
       state.mapOpen = false;
       state.view = btn.dataset.view;
       if (isReelView()) state.reelTime = 0;
+      if (state.view === 'rubik') {
+        state.zoomBias = 1.0;
+        state.pitchOffset = 0;
+        if (cityWorld) cityWorld.rubik.loadPreset(state.rubikPreset);
+      }
       if (state.view === 'mix' && cityWorld) {
         state.tileId = 'all';
         state.assemble = 'assembled';
@@ -879,6 +971,78 @@ export function mountStudio() {
       syncUI();
       renderFrame();
     });
+  });
+
+  // Panel "Cubo de Rubik de España" (Presets, Giros de capa, Scramble, Auto-Solve, Aterrizar Dron, Loop 6s, Reto Diario)
+  document.querySelectorAll('[data-rubik-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.rubikPreset = btn.dataset.rubikPreset;
+      state.view = 'rubik';
+      state.fireworks = false;
+      if (cityWorld) cityWorld.rubik.loadPreset(state.rubikPreset);
+      audio.playRubikClack(1.15);
+      syncUI();
+      renderFrame();
+    });
+  });
+
+  document.querySelectorAll('[data-rubik-move]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!cityWorld) return;
+      state.view = 'rubik';
+      cityWorld.rubik.enqueueMove(btn.dataset.rubikMove, { isUserMove: true });
+      renderFrame();
+    });
+  });
+
+  document.getElementById('btn-rubik-scramble')?.addEventListener('click', () => {
+    if (!cityWorld) return;
+    state.fireworks = false;
+    cityWorld.rubik.scramble(7);
+    renderFrame();
+  });
+
+  document.getElementById('btn-rubik-solve')?.addEventListener('click', () => {
+    if (!cityWorld) return;
+    cityWorld.rubik.autoSolve();
+    renderFrame();
+  });
+
+  document.getElementById('btn-rubik-land')?.addEventListener('click', () => {
+    if (!cityWorld) return;
+    const topCity = cityWorld.rubik.getTopFaceCityId();
+    state.cityId = CITY_MAP[topCity] ? topCity : 'ronda';
+    state.view = 'city';
+    state.tileId = 'all';
+    state.assemble = 'assembled';
+    state.drone = true;
+    state.droneTour = true;
+    state.zoomBias = 1.0;
+    state.yawOffset = 0;
+    state.pitchOffset = 0;
+    if (state.styleId === 'estudio') state.styleId = 'hora-dorada';
+    cityWorld.loadCity(state.cityId);
+    cityWorld.setAssembleMode('assembled');
+    cityWorld.assembleValue = 1.0;
+    cityWorld.explodeGap = 0.0;
+    audio.playDroneWhoosh();
+    syncUI();
+    renderFrame();
+  });
+
+  document.getElementById('btn-rubik-loop')?.addEventListener('click', recordRubikLoop6s);
+
+  document.getElementById('btn-rubik-share')?.addEventListener('click', async () => {
+    if (!cityWorld) return;
+    const txt = cityWorld.rubik.getDailyShareText();
+    const btn = document.getElementById('btn-rubik-share');
+    try {
+      await navigator.clipboard.writeText(txt);
+      if (btn) { btn.textContent = '✓'; setTimeout(() => { btn.textContent = '📋 X'; }, 1500); }
+    } catch {
+      window.prompt('Copia tu resultado para X:', txt);
+    }
+    audio.playChime();
   });
 
   document.getElementById('city-select')?.addEventListener('change', e => {
@@ -1165,7 +1329,25 @@ export function mountStudio() {
     else if (e.key === 'ArrowRight') state.yawOffset += Math.PI * 0.25;
     else if (e.key === 'ArrowUp') state.pitchOffset = Math.max(-0.30, state.pitchOffset - 0.08);
     else if (e.key === 'ArrowDown') state.pitchOffset = Math.min(0.42, state.pitchOffset + 0.08);
-    else if (e.key === 'd' || e.key === 'D') { state.drone = !state.drone; if (!state.drone) state.droneTour = false; state.pitchOffset = 0; syncUI(); renderFrame(); }
+    else if (e.key === 'd' || e.key === 'D') {
+      if (state.view === 'rubik' && cityWorld) {
+        cityWorld.rubik.enqueueMove(e.shiftKey ? 'Dp' : 'D', { isUserMove: true });
+      } else {
+        state.drone = !state.drone; if (!state.drone) state.droneTour = false; state.pitchOffset = 0; syncUI(); renderFrame();
+      }
+    }
+    else if (state.view === 'rubik' && cityWorld && ['u', 'U', 'r', 'R', 'l', 'L', 'f', 'F', 'b', 'B'].includes(e.key)) {
+      const base = e.key.toUpperCase();
+      cityWorld.rubik.enqueueMove(e.shiftKey ? `${base}p` : base, { isUserMove: true });
+    }
+    else if (e.key === 'c' || e.key === 'C') {
+      state.mapOpen = false;
+      state.view = state.view === 'rubik' ? 'city' : 'rubik';
+      state.zoomBias = 1.0;
+      state.pitchOffset = 0;
+      syncUI();
+      renderFrame();
+    }
     else if (e.key === 't' || e.key === 'T') { state.droneTour = !state.droneTour; if (state.droneTour) { state.drone = true; state.yawOffset = 0; state.pitchOffset = 0; } syncUI(); renderFrame(); }
     else if (e.key === 'm' || e.key === 'M') { state.mapOpen = !state.mapOpen; syncUI(); renderFrame(); }
     else if (e.key === 'Escape' && state.mapOpen) { state.mapOpen = false; syncUI(); renderFrame(); }
@@ -1235,6 +1417,25 @@ export function mountStudio() {
     setZoom(bias) { state.zoomBias = Math.max(0.42, Math.min(1.55, bias)); renderFrame(); },
     setReelTime(sec) { state.mapOpen = false; state.view = 'reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
     setMixReelTime(sec) { state.view = 'mix-reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
+    setRubik(presetId = 'nuevas', moves = [], t = 0) {
+      state.mapOpen = false;
+      state.view = 'rubik';
+      state.rubikPreset = RUBIK_PRESETS[presetId] ? presetId : 'nuevas';
+      state.time = t;
+      if (cityWorld) {
+        cityWorld.rubik.applyDeterministicSequence(state.rubikPreset, moves, t);
+      }
+      syncUI();
+      renderFrame();
+    },
+    setRubikLoopTime(sec, presetId = 'nuevas') {
+      state.mapOpen = false;
+      state.view = 'rubik-loop';
+      state.rubikPreset = RUBIK_PRESETS[presetId] ? presetId : 'nuevas';
+      state.reelTime = sec;
+      state.time = sec;
+      renderFrame();
+    },
     setFireworks(on) { state.fireworks = !!on; syncUI(); renderFrame(); },
     setScene(id) { if (SCENE_MAP[id]) { state.sceneId = id; syncUI(); renderFrame(); } },
     setStyle(id) { if (STYLES[id]) { state.styleId = id; state.todHour = null; state.timelapse = false; syncUI(); renderFrame(); } },

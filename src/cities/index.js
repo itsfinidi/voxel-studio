@@ -1,7 +1,7 @@
 /**
- * Registro central de Ciudades de España modulares (14 Ciudades · 126 Tiles)
+ * Registro central de Ciudades de España modulares (18 Ciudades · 162 Tiles · 3 Cubos Rubik)
  * + Metadatos geográficos (Península, Baleares y Canarias) para el Mapa de España interactivo
- * + Presets temáticos "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v6.0.
+ * + Presets temáticos "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v7.0.
  */
 
 import { MADRID_CITY } from './madrid.js';
@@ -18,6 +18,10 @@ import { SEGOVIA_CITY } from './segovia.js';
 import { CORDOBA_CITY } from './cordoba.js';
 import { PALMA_CITY } from './palma.js';
 import { TENERIFE_CITY } from './tenerife.js';
+import { RONDA_CITY } from './ronda.js';
+import { SALAMANCA_CITY } from './salamanca.js';
+import { MALAGA_CITY } from './malaga.js';
+import { MERIDA_CITY } from './merida.js';
 
 export const CITY_LIST = [
   MADRID_CITY,
@@ -34,28 +38,36 @@ export const CITY_LIST = [
   CORDOBA_CITY,
   PALMA_CITY,
   TENERIFE_CITY,
+  RONDA_CITY,
+  SALAMANCA_CITY,
+  MALAGA_CITY,
+  MERIDA_CITY,
 ];
 export const CITY_MAP = Object.fromEntries(CITY_LIST.map(c => [c.id, c]));
 
-// Metadatos geográficos y etiquetas para el Mapa de España interactivo (14 ciudades: Península + Baleares + Canarias)
+// Metadatos geográficos y etiquetas para el Mapa de España interactivo (18 ciudades: Península + Baleares + Canarias)
 export const CITY_GEO = {
   santiago:     { lat: 42.88, lon: -8.54, region: 'Galicia',            tagline: 'Catedral · Obradoiro · Camino',    isNew: false, labelDir: [-1, -1] },
   bilbao:       { lat: 43.26, lon: -2.93, region: 'País Vasco',         tagline: 'Guggenheim · Ría · Colgante',      isNew: false, labelDir: [-1, -1] },
   sansebastian: { lat: 43.32, lon: -1.98, region: 'País Vasco',         tagline: 'La Concha · Kursaal · Olas',       isNew: false, labelDir: [ 1, -1] },
   zaragoza:     { lat: 41.65, lon: -0.88, region: 'Aragón',             tagline: 'El Pilar · Ebro · Aljafería',      isNew: false, labelDir: [ 0, -1] },
   barcelona:    { lat: 41.38, lon:  2.17, region: 'Cataluña',           tagline: 'Sagrada Familia · Port Vell',      isNew: false, labelDir: [ 1, -1] },
-  segovia:      { lat: 40.95, lon: -4.12, region: 'Castilla y León',    tagline: 'Acueducto · Alcázar · Catedral',   isNew: true,  labelDir: [-1, -1] },
+  salamanca:    { lat: 40.97, lon: -5.66, region: 'Castilla y León',    tagline: 'Plaza Mayor · Catedrales · Lis',   isNew: true,  labelDir: [-1, -1] },
+  segovia:      { lat: 40.95, lon: -4.12, region: 'Castilla y León',    tagline: 'Acueducto · Alcázar · Catedral',   isNew: false, labelDir: [ 0, -1] },
   madrid:       { lat: 40.42, lon: -3.70, region: 'Comunidad de Madrid',tagline: 'Sol · Cibeles · Retiro',           isNew: false, labelDir: [ 1,  0] },
-  toledo:       { lat: 39.86, lon: -4.02, region: 'Castilla-La Mancha', tagline: 'Alcázar · Catedral · Río Tajo',    isNew: false, labelDir: [-1,  1] },
-  valencia:     { lat: 39.47, lon: -0.38, region: 'C. Valenciana',      tagline: 'Hemisfèric · Fallas · Albufera',   isNew: false, labelDir: [-1,  0] },
-  palma:        { lat: 39.57, lon:  2.65, region: 'Islas Baleares',     tagline: 'La Seu · Bellver · Molinos',       isNew: true,  labelDir: [ 1,  1] },
-  cordoba:      { lat: 37.88, lon: -4.78, region: 'Andalucía',          tagline: 'Mezquita · Puente Romano · Patios',isNew: true,  labelDir: [ 0, -1] },
-  sevilla:      { lat: 37.39, lon: -5.99, region: 'Andalucía',          tagline: 'Giralda · Plaza España · Río',     isNew: false, labelDir: [-1,  1] },
-  granada:      { lat: 37.18, lon: -3.60, region: 'Andalucía',          tagline: 'Alhambra · Sierra Nevada · Darro', isNew: false, labelDir: [ 1,  1] },
-  tenerife:     { lat: 28.46, lon: -16.25, region: 'Islas Canarias',    tagline: 'Auditorio · Volcán Teide · Mar',   isNew: true,  insetCanarias: true, labelDir: [ 1, -1] },
+  toledo:       { lat: 39.86, lon: -4.02, region: 'Castilla-La Mancha', tagline: 'Alcázar · Catedral · Río Tajo',    isNew: false, labelDir: [ 1,  1] },
+  merida:       { lat: 38.92, lon: -6.34, region: 'Extremadura',        tagline: 'Teatro Romano · Milagros · Diana', isNew: true,  labelDir: [-1,  0] },
+  valencia:     { lat: 39.47, lon: -0.38, region: 'C. Valenciana',      tagline: 'Hemisfèric · Fallas · Albufera',   isNew: false, labelDir: [ 1,  0] },
+  palma:        { lat: 39.57, lon:  2.65, region: 'Islas Baleares',     tagline: 'La Seu · Bellver · Molinos',       isNew: false, labelDir: [ 1,  1] },
+  cordoba:      { lat: 37.88, lon: -4.78, region: 'Andalucía',          tagline: 'Mezquita · Puente Romano · Patios',isNew: false, labelDir: [ 0, -1] },
+  sevilla:      { lat: 37.39, lon: -5.99, region: 'Andalucía',          tagline: 'Giralda · Plaza España · Río',     isNew: false, labelDir: [-1,  0] },
+  granada:      { lat: 37.18, lon: -3.60, region: 'Andalucía',          tagline: 'Alhambra · Sierra Nevada · Darro', isNew: false, labelDir: [ 1,  0] },
+  ronda:        { lat: 36.74, lon: -5.16, region: 'Andalucía',          tagline: 'Puente Nuevo · El Tajo · Cal',     isNew: true,  labelDir: [-1,  1] },
+  malaga:       { lat: 36.72, lon: -4.42, region: 'Andalucía',          tagline: 'Alcazaba · Pompidou · Farola',     isNew: true,  labelDir: [ 1,  1] },
+  tenerife:     { lat: 28.46, lon: -16.25, region: 'Islas Canarias',    tagline: 'Auditorio · Volcán Teide · Mar',   isNew: false, insetCanarias: true, labelDir: [ 1, -1] },
 };
 
-// Catálogo plano de las 126 piezas modulares (14 ciudades × 9 tiles)
+// Catálogo plano de las 162 piezas modulares (18 ciudades × 9 tiles)
 export const ALL_TILES = CITY_LIST.flatMap(city =>
   city.tiles.map(t => ({
     key: `${city.id}:${t.id}`,
@@ -187,24 +199,24 @@ export const MIX_PRESETS = {
     name: 'Mega España 4×4',
     grid: 4,
     slots: [
-      // 4 centrales: las 4 grandes novedades v6.0!
+      // 4 centrales: las 4 grandes novedades v7.0!
+      'ronda:puente-nuevo',
+      'salamanca:plaza-mayor-sal',
+      'malaga:muelle-pompidou',
+      'merida:teatro-romano',
+      // Anillo exterior (12): representa toda España de norte a sur y las islas!
       'segovia:acueducto',
-      'cordoba:mezquita',
-      'palma:la-seu',
-      'tenerife:auditorio-tenerife',
-      // Anillo exterior (12): representa las 14 ciudades de España al completo!
-      'segovia:alcazar-segovia',
       'santiago:obradoiro',
       'zaragoza:el-pilar',
       'barcelona:sagrada-familia',
       'madrid:alcala-cibeles',
       'valencia:hemisferic',
-      'toledo:alcazar-toledo',
+      'palma:la-seu',
       'bilbao:guggenheim',
       'sevilla:giralda',
       'granada:alhambra',
       'tenerife:el-teide',
-      'sansebastian:la-concha',
+      'cordoba:mezquita',
     ],
   },
 };

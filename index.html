@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 6.0 · 14 Ciudades de España, Paletas Retro, Tormenta &amp; Tour Dron 3D</title>
+<title>Voxel Studio 7.0 · Cubo de Rubik 3×3×3 · 18 Ciudades de España · WebGL2</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141c'/><rect x='3' y='3' width='10' height='10' fill='%23e8be58'/></svg>">
 <style>
   :root {
@@ -38,7 +38,7 @@
     transition: background .25s ease;
   }
 
-  body.clean #bar, body.clean .cell-badge, body.clean #city-hud, body.clean #mix-panel, body.clean #map-actions { display: none !important; }
+  body.clean #bar, body.clean .cell-badge, body.clean #city-hud, body.clean #mix-panel, body.clean #rubik-panel, body.clean #map-actions { display: none !important; }
   body.clean #stage { height: 100vh; padding: 0; }
   body.clean #map-overlay { padding: 0; }
   body.clean #map-frame { width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); border: 0; }
@@ -290,6 +290,49 @@
   }
   #mix-panel .btn:hover { border-color: #e8be58; }
   #mix-panel .btn.active { background: #e8be58; color: #12141c; border-color: #e8be58; }
+  #rubik-panel {
+    position: absolute;
+    left: 16px;
+    bottom: 14px;
+    width: 288px;
+    padding: 8px 10px;
+    background: rgba(12, 15, 26, 0.92);
+    color: #eef2ff;
+    border: 1px solid rgba(232, 190, 88, 0.6);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 6;
+    user-select: none;
+  }
+  #rubik-panel.hidden { display: none; }
+  #rubik-panel .btn {
+    background: rgba(255, 255, 255, 0.07);
+    color: #eef2ff;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  #rubik-panel .btn:hover { border-color: #e8be58; }
+  #rubik-panel .btn.active { background: #e8be58; color: #12141c; border-color: #e8be58; font-weight: 800; }
+  .rubik-moves {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+  }
+  .rubik-daily-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 6px;
+    font-size: 9.5px;
+    background: rgba(232, 190, 88, 0.14);
+    border: 1px solid rgba(232, 190, 88, 0.45);
+    color: #fff4c8;
+  }
+  .rubik-daily-box.hidden { display: none; }
+  .btn.rubik-btn { border-color: rgba(255, 204, 88, 0.65); }
+  .btn.rubik-btn.active { background: #ffcf54; color: #12141c; border-color: #ffcf54; font-weight: 800; }
   .btn.drone-btn { border-color: rgba(123, 227, 255, 0.55); }
   .btn.drone-btn.active { background: #7be3ff; color: #0c101d; border-color: #7be3ff; font-weight: 800; }
 
@@ -341,15 +384,16 @@
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v6.0</span>
-      <small>14 Ciudades · Mapa · Dron Tour · Retro</small>
+      VOXEL STUDIO <span class="ver">v7.0</span>
+      <small>18 Ciudades · Cubo Rubik · 6 Climas · Dron</small>
     </div>
     <div class="groups">
-      <div class="grp" title="Mapa de España, 14 ciudades y modos">
-        <button class="btn mix-btn" id="btn-map" title="Abrir Mapa Interactivo de España (14 ciudades: Península, Baleares y Canarias)">🗺️ Mapa</button>
+      <div class="grp" title="Cubo de Rubik 3×3×3, Mapa de España, 18 ciudades y modos">
+        <button class="btn rubik-btn" data-view="rubik" title="Cubo de Rubik 3×3×3 jugable con ciudades de España (tecla C)">🧊 Cubo</button>
+        <button class="btn mix-btn" id="btn-map" title="Abrir Mapa Interactivo de España (18 ciudades: Península, Baleares y Canarias)">🗺️ Mapa</button>
         <select id="city-select" aria-label="Elegir ciudad de España"></select>
         <button class="btn mix-btn" data-view="mix" title="Mezcla tu España (3×3 o Mega 4×4)">MIX</button>
-        <button class="btn" data-view="reel" title="Reel cinematográfico v6.0 (30 s)">Reel</button>
+        <button class="btn" data-view="reel" title="Reel cinematográfico v7.0 (30 s)">Reel</button>
         <button class="btn" data-view="gallery" title="Galería clásica v1 (8 dioramas)">v1</button>
       </div>
 
@@ -373,7 +417,8 @@
         </select>
       </div>
 
-      <div class="grp" title="Atmósfera, paletas retro en tiempo real y ciclo solar 24h">
+      <div class="grp" title="Atmósfera, Fondo Estudio, paletas retro en tiempo real y ciclo solar 24h">
+        <button class="btn" data-style="estudio" title="Fondo de Estudio Minimalista con sombra suave">Estudio</button>
         <button class="btn" data-style="sol-agosto">Día</button>
         <button class="btn" data-style="hora-dorada">Tarde</button>
         <button class="btn" data-style="noche-verbena">Noche</button>
@@ -415,7 +460,7 @@
   </header>
 
   <main id="stage">
-    <section id="grid" class="layout-single" aria-label="Voxel Studio 6.0 — 14 Ciudades de España"></section>
+    <section id="grid" class="layout-single" aria-label="Voxel Studio 7.0 — Cubo de Rubik &amp; 18 Ciudades de España"></section>
     <div id="map-overlay" class="hidden" aria-label="Mapa Interactivo de España">
       <div id="map-frame">
         <canvas id="map-canvas" width="960" height="540"></canvas>
@@ -446,6 +491,43 @@
         <button class="btn" data-mix-preset="medieval">Medieval</button>
         <button class="btn" data-mix-preset="islas">Islas</button>
         <button class="btn" data-mix-preset="mega16">Mega 4×4</button>
+      </div>
+    </aside>
+    <aside id="rubik-panel" class="hidden" aria-label="Cubo de Rubik de España">
+      <div class="mix-head">
+        <span>🧊 CUBO RUBIK ESPAÑA (3×3×3)</span>
+        <button class="btn" id="btn-rubik-loop" title="Grabar Loop perfecto de 6 s en WebM 1080p">🔁 6s</button>
+      </div>
+      <div class="mix-row">
+        <button class="btn" data-rubik-preset="nuevas">v7 Nuevas</button>
+        <button class="btn" data-rubik-preset="climas">6 Climas</button>
+        <button class="btn" data-rubik-preset="clasicos">Clásicos</button>
+        <button class="btn" data-rubik-preset="historia">Historia</button>
+        <button class="btn" data-rubik-preset="colores">6 Biomas</button>
+        <button class="btn" data-rubik-preset="diario">🧩 Diario</button>
+      </div>
+      <div class="rubik-moves" title="Girar capas del cubo (o teclas U, D, R, L, F, B + Shift)">
+        <button class="btn" data-rubik-move="U">U</button>
+        <button class="btn" data-rubik-move="Up">U'</button>
+        <button class="btn" data-rubik-move="R">R</button>
+        <button class="btn" data-rubik-move="Rp">R'</button>
+        <button class="btn" data-rubik-move="F">F</button>
+        <button class="btn" data-rubik-move="Fp">F'</button>
+        <button class="btn" data-rubik-move="D">D</button>
+        <button class="btn" data-rubik-move="Dp">D'</button>
+        <button class="btn" data-rubik-move="L">L</button>
+        <button class="btn" data-rubik-move="Lp">L'</button>
+        <button class="btn" data-rubik-move="B">B</button>
+        <button class="btn" data-rubik-move="Bp">B'</button>
+      </div>
+      <div class="mix-row">
+        <button class="btn" id="btn-rubik-scramble" title="Mezclar 7 giros aleatorios">🔀 Mezclar</button>
+        <button class="btn" id="btn-rubik-solve" title="Auto-Resolver paso a paso">✨ Resolver</button>
+        <button class="btn" id="btn-rubik-land" title="Aterrizar en Modo Dron sobre la ciudad superior">🚁 Dron</button>
+      </div>
+      <div class="rubik-daily-box hidden" id="rubik-daily-box">
+        <span id="rubik-daily-status">Reto Diario · 0 mov · 0s</span>
+        <button class="btn" id="btn-rubik-share" title="Copiar resultado para X">📋 X</button>
       </div>
     </aside>
     <div id="city-hud">SEGOVIA 3×3 · Arrastra X/Y · Pulsa Dron, ▶ Tour o 🗺️ Mapa</div>

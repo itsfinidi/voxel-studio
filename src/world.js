@@ -1,11 +1,12 @@
 /**
- * Voxel Studio v5.0 — Orquestador de Ciudades Modulares (10 Ciudades · 90 Tiles · Mapa · Dron 3D)
- * - Caché GPU de las 90 piezas (10 ciudades × 9 tiles) para cambio instantáneo y mezclas 3×3 / 4×4
- * - Cámara isométrica ortográfica clásica + Modo Dron en perspectiva 3D real con reflejos planares en agua
+ * Voxel Studio v7.0 — Orquestador de Ciudades Modulares (18 Ciudades · 162 Tiles · Cubo Rubik 3×3×3 · Mapa · Dron 3D)
+ * - Caché GPU de las 162 piezas (18 ciudades × 9 tiles) para cambio instantáneo, mezclas 3×3 / 4×4 y 3 Cubos Rubik
+ * - Cámara isométrica ortográfica + Modo Dron 3D + Cubo de Rubik 3×3×3 flotante con 6 temáticas y Reto Diario
  */
 
 import { VoxelMeshBuilder, WebGLVoxelEngine } from './webgl-voxel.js';
 import { CITY_LIST, CITY_MAP, MIX_PRESETS, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
+import { RUBIK_PRESETS, RubikCubeController } from './rubik.js';
 import { STYLES, RETRO_STYLE_IDS, sampleTimeOfDay } from './styles.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -60,7 +61,8 @@ export class ModularCityWorld {
     this.camPitch = 0.60;
     this.lastCamera = { yaw: Math.PI * 0.25, pitch: 0.60, target: [0, 0, 1.35], orthoHalfH: 17.6, perspective: false };
 
-    this.loadCity('segovia');
+    this.rubik = new RubikCubeController(this.engine, key => this._resolveTileMesh(key));
+    this.loadCity('ronda');
   }
 
   /**
@@ -256,8 +258,12 @@ export class ModularCityWorld {
     return { col, row };
   }
 
-  update(dt, isMix = false) {
+  update(dt, isMix = false, isRubik = false) {
     this.actionBoost = Math.max(0, this.actionBoost - dt * 0.42);
+    if (isRubik) {
+      this.rubik.update(dt);
+      return;
+    }
 
     for (let i = 0; i < this.mixSwapProgress.length; i++) {
       if (this.mixSwapProgress[i] < 1.0) {
@@ -365,159 +371,188 @@ export class ModularCityWorld {
   }
 
   /**
-   * REEL v6.0 (30,0 s): Mapa 14 Ciudades + Segovia + Córdoba + Palma + Tenerife + Tormenta + Paletas Retro + Mega 4×4!
+   * REEL v7.0 (30,0 s): Cubo de Rubik 3×3×3 (Gancho 0–5.6 s) + Ronda + Salamanca + Málaga + Mérida
+   * + Cubo 6 Climas (Día/Noche/Nieve) + Mapa 18 Ciudades + Clímax Nocturno Auto-Solve & Fuegos!
    */
   getReelState(reelTime) {
     const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    /* ==================== ACTO 0: MAPA DE ESPAÑA 14 CIUDADES (0.0 – 2.6 s) ==================== */
-    if (t < 2.6) {
-      const mapProgress = clamp(t / 1.85, 0, 1);
-      const activePin = t > 2.25 ? 'tenerife' : t > 1.95 ? 'palma' : t > 1.65 ? 'cordoba' : t > 1.35 ? 'segovia' : null;
+    /* ==================== ACTO 0: GANCHO CUBO DE RUBIK 3×3×3 EN ESTUDIO (0.0 – 5.6 s) ==================== */
+    if (t < 5.6) {
+      const u = t / 5.6;
+      const eu = smoothstep(u);
+      // 3 giros en vivo + micro-pausa + Auto-Solve en cámara rápida!
+      const introMoves = [
+        { t0: 0.55, dur: 0.62, axis: 'z', layer:  1, dir: -1 },
+        { t0: 1.40, dur: 0.62, axis: 'x', layer:  1, dir: -1 },
+        { t0: 2.25, dur: 0.62, axis: 'y', layer:  1, dir: -1 },
+        { t0: 3.35, dur: 0.45, axis: 'y', layer:  1, dir:  1 },
+        { t0: 3.90, dur: 0.45, axis: 'x', layer:  1, dir:  1 },
+        { t0: 4.45, dur: 0.45, axis: 'z', layer:  1, dir:  1 },
+      ];
+      return {
+        isRubik: true,
+        rubikPreset: 'nuevas',
+        rubikMoves: introMoves,
+        rubikTime: t,
+        plaqueText: 'SPAIN RUBIK CUBE · 6 CITIES · 54 MODULAR TILES',
+        cityId: 'ronda', assemble: 1.0, gap: 0.0, styleId: 'estudio', todHour: null, weather: 'clear', fireworks: false,
+        target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
+        dist: lerp(124.0, 108.0, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.16 + eu * 0.56,
+        pitch: lerp(0.48, 0.38, Math.sin(eu * Math.PI)),
+        caption: t < 3.2 ? '18 SPANISH CITIES · 3×3×3 PLAYABLE RUBIK CUBE' : 'AUTO-SOLVE · PURE WEBGL2 · ZERO LIBRARIES',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 1: RONDA — PUENTE NUEVO & EL TAJO (5.6 – 8.8 s) ==================== */
+    if (t < 8.8) {
+      const u = (t - 5.6) / 3.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'ronda', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.4, 18.4, eu), weather: 'clear', fireworks: false,
+        target: [0.0, 0.0, lerp(2.8, 1.8, eu)], halfH: lerp(9.8, 17.6, Math.min(1, eu * 1.35)),
+        yaw: baseYaw - 1.65 + eu * 0.26, pitch: 0.56, perspective: false,
+        caption: 'NEW CITY #15 · RONDA · PUENTE NUEVO & EL TAJO GORGE', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 2: SALAMANCA — PIEDRA DORADA & CASA LIS (8.8 – 12.0 s) ==================== */
+    if (t < 12.0) {
+      const u = (t - 8.8) / 3.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'salamanca', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.8, 19.6, eu), weather: 'clear', fireworks: false,
+        target: [lerp(0.0, -4.5, eu), lerp(0.0, 4.5, eu), lerp(2.2, 1.8, eu)], halfH: lerp(8.8, 17.6, Math.min(1, eu * 1.4)),
+        yaw: baseYaw + 0.08 - eu * 0.22, pitch: 0.54, perspective: false,
+        caption: 'NEW CITY #16 · SALAMANCA · GOLDEN SANDSTONE & CASA LIS', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 3: MÁLAGA — ALCAZABA & CUBO POMPIDOU (12.0 – 15.2 s) ==================== */
+    if (t < 15.2) {
+      const u = (t - 12.0) / 3.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'malaga', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: 15.4, weather: 'clear', fireworks: false,
+        target: [lerp(0.0, 2.4, eu), lerp(10.0, 2.0, eu), lerp(2.6, 3.6, eu)], halfH: 15.0,
+        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(15.5, 19.2, eu),
+        yaw: baseYaw + 0.24 - eu * 0.56, pitch: 0.28,
+        caption: 'NEW CITY #17 · MÁLAGA · POMPIDOU CUBE & ALCAZABA', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 4: MÉRIDA — TEATRO ROMANO & MILAGROS (15.2 – 18.4 s) ==================== */
+    if (t < 18.4) {
+      const u = (t - 15.2) / 3.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'merida', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.6, 20.4, eu), weather: 'clear', fireworks: false,
+        target: [0.0, lerp(0.0, -4.2, eu), lerp(2.4, 2.2, eu)], halfH: lerp(9.0, 17.6, Math.min(1, eu * 1.4)),
+        yaw: baseYaw - 0.10 + eu * 0.26, pitch: 0.54, perspective: false,
+        caption: 'NEW CITY #18 · MÉRIDA · ROMAN THEATER & STORK AQUEDUCT', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 5: CUBO 6 CLIMAS (DÍA + NOCHE + NIEVE INVIERNO!) (18.4 – 23.2 s) ==================== */
+    if (t < 23.2) {
+      const lt = t - 18.4;
+      const u = lt / 4.8;
+      const eu = smoothstep(u);
+      const isSnowBeat = lt >= 2.8;
+      const climaMoves = [
+        { t0: 0.30, dur: 0.65, axis: 'x', layer:  1, dir: -1 },
+        { t0: 1.25, dur: 0.65, axis: 'z', layer:  1, dir:  1 },
+        { t0: 2.30, dur: 0.65, axis: 'y', layer:  1, dir: -1 },
+        { t0: 3.35, dur: 0.65, axis: 'z', layer: -1, dir:  1 },
+      ];
+      return {
+        isRubik: true,
+        rubikPreset: 'climas',
+        rubikMoves: climaMoves,
+        rubikTime: lt,
+        plaqueText: isSnowBeat ? 'WINTER SNOW SHADER · LIVE ON ALL 6 FACES' : '6-CLIMATE RUBIK CUBE · DAY · NIGHT · WINTER SNOW',
+        cityId: 'ronda', assemble: 1.0, gap: 0.0,
+        styleId: isSnowBeat ? 'sol-agosto' : 'estudio',
+        todHour: null,
+        weather: isSnowBeat ? 'snow' : 'clear',
+        fireworks: false,
+        target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
+        dist: lerp(120.0, 110.0, eu),
+        yaw: baseYaw - 0.16 + eu * 0.50,
+        pitch: lerp(0.46, 0.38, eu),
+        caption: isSnowBeat ? 'REAL-TIME LOCAL-SPACE SNOW ON ALL 18 CITIES' : 'TWIST NIGHT & WINTER TILES ONTO SUNNY FACES',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 6: MAPA INTERACTIVO 18 CIUDADES (23.2 – 25.4 s) ==================== */
+    if (t < 25.4) {
+      const lt = t - 23.2;
+      const mapProgress = clamp(lt / 1.55, 0, 1);
+      const activePin = lt > 1.75 ? 'merida' : lt > 1.45 ? 'malaga' : lt > 1.15 ? 'salamanca' : lt > 0.85 ? 'ronda' : null;
       return {
         mapIntro: true,
         mapProgress,
         mapActiveCity: activePin,
-        cityId: 'segovia', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.6, weather: 'clear', fireworks: false,
-        target: [0, 0, 2.2], halfH: 7.4, yaw: baseYaw, pitch: 0.56, perspective: false,
+        cityId: 'ronda', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: 18.2, weather: 'clear', fireworks: false,
+        target: [0, 0, 2.0], halfH: 17.6, yaw: baseYaw, pitch: 0.56, perspective: false,
         caption: null, endCard: false,
       };
     }
 
-    /* ==================== ACTO 1: SEGOVIA 3×3 (2.6 – 7.4 s) ==================== */
-    if (t < 4.9) {
-      const u = (t - 2.6) / 2.3;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'segovia', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(16.8, 18.2, eu), weather: 'clear', fireworks: false,
-        target: [0, 0, lerp(2.8, 1.5, eu)], halfH: lerp(7.4, 17.6, eu),
-        yaw: baseYaw - 0.08 + eu * 0.14, pitch: lerp(0.50, 0.58, eu), perspective: false,
-        caption: 'SEGOVIA · ROMAN AQUEDUCT & FAIRYTALE ALCÁZAR', endCard: false,
-      };
-    }
-    if (t < 7.4) {
-      const u = (t - 4.9) / 2.5;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'segovia', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: 18.4, weather: 'clear', fireworks: false,
-        target: [lerp(0.0, -10.5, eu), lerp(0.5, 10.2, eu), lerp(3.4, 4.4, eu)], halfH: 15.0,
-        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(16.5, 19.0, eu),
-        yaw: baseYaw - 0.18 + eu * 0.55, pitch: 0.26,
-        caption: 'DRONE TOUR · AQUEDUCT TO ALCÁZAR ON THE CLIFF', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 2: CÓRDOBA 3×3 (7.4 – 12.2 s) ==================== */
-    if (t < 9.8) {
-      const u = (t - 7.4) / 2.4;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'cordoba', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: lerp(15.2, 17.8, eu), weather: 'clear', fireworks: false,
-        target: [0, 0, lerp(2.4, 1.4, eu)], halfH: lerp(7.6, 17.6, eu),
-        yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.56, perspective: false,
-        caption: 'CÓRDOBA · MEZQUITA-CATEDRAL · ROMAN BRIDGE · PATIOS', endCard: false,
-      };
-    }
-    if (t < 12.2) {
-      const u = (t - 9.8) / 2.4;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'cordoba', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(18.6, 22.4, eu), weather: 'clear', fireworks: false,
-        target: [lerp(6.5, 0.0, eu), lerp(1.0, 6.2, eu), 2.0], halfH: lerp(8.6, 15.8, eu),
-        yaw: baseYaw - 0.12 + eu * 0.28, pitch: 0.52, perspective: false,
-        caption: 'WHITEWASH & AZULEJO SHADERS · GUADALQUIVIR REFLECTIONS', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 3: PALMA DE MALLORCA (12.2 – 16.8 s) ==================== */
-    if (t < 14.6) {
-      const u = (t - 12.2) / 2.4;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'palma', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: 15.8, weather: 'clear', fireworks: false,
-        target: [0, 0.4, lerp(2.6, 1.5, eu)], halfH: lerp(7.8, 17.6, eu),
-        yaw: baseYaw - 0.06 + eu * 0.16, pitch: 0.56, perspective: false,
-        caption: 'PALMA DE MALLORCA · LA SEU · BELLVER CASTLE · WINDMILLS', endCard: false,
-      };
-    }
-    if (t < 16.8) {
-      const u = (t - 14.6) / 2.2;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'palma', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.8, 20.6, eu), weather: 'clear', fireworks: false,
-        target: [lerp(0.0, -7.2, eu), lerp(2.0, -3.5, eu), 2.8], halfH: 14.0,
-        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(17.0, 19.2, eu),
-        yaw: baseYaw - 0.10 + eu * 0.45, pitch: 0.28,
-        caption: 'BALEARIC ISLANDS · GOTHIC STAINED GLASS & TURQUOISE BAY', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 4: TENERIFE + TORMENTA REAL (16.8 – 21.6 s) ==================== */
-    if (t < 19.3) {
-      const u = (t - 16.8) / 2.5;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'tenerife', assemble: clamp(u * 1.12, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: 17.8, weather: 'clear', fireworks: false,
-        target: [0, -1.0, lerp(2.8, 1.8, eu)], halfH: lerp(8.0, 17.8, eu),
-        yaw: baseYaw + 0.08 - eu * 0.16, pitch: 0.54, perspective: false,
-        caption: 'TENERIFE · AUDITORIO · MOUNT TEIDE VOLCANO & CABLE CAR', endCard: false,
-      };
-    }
-    if (t < 21.6) {
-      const u = (t - 19.3) / 2.3;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'tenerife', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: 22.0, weather: 'storm', fireworks: false,
-        target: [0.0, -2.5, 3.2], halfH: 15.5,
-        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(21.5, 18.0, eu),
-        yaw: baseYaw - 0.14 + eu * 0.36, pitch: 0.30,
-        caption: 'NEW STORM ENGINE · LIVE LIGHTNING & RAIN WATER RIPPLES', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 5: PALETAS RETRO EN TIEMPO REAL (21.6 – 24.8 s) ==================== */
-    if (t < 24.8) {
-      const u = (t - 21.6) / 3.2;
-      const retroStyle = u < 0.25 ? 'gameboy' : u < 0.50 ? 'pico8' : u < 0.75 ? 'endesga32' : 'postal-sepia';
-      const retroName = u < 0.25 ? 'GAME BOY DMG (4-COLOR)' : u < 0.50 ? 'PICO-8 (16-COLOR)' : u < 0.75 ? 'ENDESGA 32' : 'POSTAL 1920 SEPIA';
-      return {
-        cityId: 'segovia', assemble: 1.0, gap: 0.0, styleId: retroStyle, todHour: null, weather: 'clear', fireworks: false,
-        target: [0, 0, 1.6], halfH: 17.0,
-        yaw: baseYaw - 0.12 + smoothstep(u) * 0.32, pitch: 0.56, perspective: false,
-        caption: `LIVE RETRO SHADER · ${retroName}`, endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 6: MEGA ESPAÑA 4×4 (14 CIUDADES) + DRON + FUEGOS (24.8 – 27.8 s) ==================== */
-    if (t < 27.8) {
-      const u = (t - 24.8) / 3.0;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'mix', isMega4: true,
-        mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-        plaqueText: 'MEGA ESPAÑA 4×4 · 14 CIUDADES',
-        assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: 22.6, weather: 'clear', fireworks: true,
-        target: [0, 0, 2.4], halfH: 23.0,
-        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(34.0, 27.0, eu),
-        yaw: baseYaw - 0.16 + eu * 0.58, pitch: lerp(0.36, 0.29, eu),
-        caption: 'MEGA ESPAÑA 4×4 · 14 CITIES · 126 MODULAR LANDMARKS', endCard: false,
-      };
-    }
-
-    /* ==================== END CARD v6.0 (27.8 – 30.0 s) ==================== */
-    const u = (t - 27.8) / 2.2;
+    /* ==================== ACTO 7: CLÍMAX NOCTURNO CUBO + FUEGOS + END CARD (25.4 – 30.0 s) ==================== */
+    const lt = t - 25.4;
+    const u = lt / 4.6;
     const eu = smoothstep(u);
+    const finaleMoves = [
+      { t0: 0.15, dur: 0.52, axis: 'z', layer:  1, dir: -1 },
+      { t0: 0.78, dur: 0.52, axis: 'x', layer:  1, dir:  1 },
+      { t0: 1.45, dur: 0.44, axis: 'x', layer:  1, dir: -1 },
+      { t0: 1.98, dur: 0.44, axis: 'z', layer:  1, dir:  1 },
+    ];
     return {
-      cityId: 'mix', isMega4: true,
-      mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-      plaqueText: 'MEGA ESPAÑA 4×4 · 14 CIUDADES',
-      assemble: 1.0, gap: lerp(0.0, 2.2, eu), styleId: 'hora-dorada', todHour: 18.5, weather: 'clear', fireworks: false,
-      target: [0, 0, 1.8], halfH: lerp(23.4, 25.0, eu),
-      yaw: baseYaw + 0.30 * (1 - eu), pitch: 0.58, perspective: false,
-      caption: null, endCard: t >= 28.0,
-      endTitle: 'VOXEL STUDIO 6.0 · 14 CITIES OF SPAIN',
-      endSub: 'SEGOVIA · CÓRDOBA · PALMA · TENERIFE · RETRO PALETTES · MIT',
+      isRubik: true,
+      rubikPreset: 'clasicos',
+      rubikMoves: finaleMoves,
+      rubikTime: lt,
+      plaqueText: 'VOXEL STUDIO 7.0 · 18 CIUDADES · 3 CUBOS RUBIK',
+      cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: null, weather: 'clear', fireworks: true,
+      target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
+      dist: lerp(114.0, 126.0, eu),
+      yaw: baseYaw - 0.14 + eu * 0.64,
+      pitch: lerp(0.44, 0.48, eu),
+      caption: t < 27.9 ? 'DAILY SPAIN CUBE CHALLENGE · 3 FULL RUBIK CUBES' : null,
+      endCard: t >= 27.9,
+      endTitle: 'VOXEL STUDIO 7.0 · SPAIN RUBIK CUBE',
+      endSub: '18 CITIES · 162 TILES · 3 RUBIK CUBES · WEBGL2 · MIT',
+    };
+  }
+
+  /**
+   * Coreografía perfecta de 6,0 s en bucle sin cortes para el botón "Loop 6s" (3 giros + Auto-Solve + órbita 90°).
+   */
+  getRubikLoopState(loopTime, presetId = 'nuevas') {
+    const t = ((loopTime % 6.0) + 6.0) % 6.0;
+    const u = t / 6.0;
+    const loopMoves = [
+      { t0: 0.35, dur: 0.65, axis: 'z', layer:  1, dir: -1 },
+      { t0: 1.25, dur: 0.65, axis: 'x', layer:  1, dir: -1 },
+      { t0: 2.15, dur: 0.65, axis: 'y', layer:  1, dir: -1 },
+      { t0: 3.30, dur: 0.55, axis: 'y', layer:  1, dir:  1 },
+      { t0: 4.05, dur: 0.55, axis: 'x', layer:  1, dir:  1 },
+      { t0: 4.80, dur: 0.55, axis: 'z', layer:  1, dir:  1 },
+    ];
+    return {
+      isRubik: true,
+      rubikPreset: presetId,
+      rubikMoves: loopMoves,
+      rubikTime: t,
+      yaw: Math.PI * 0.25 + u * Math.PI * 0.5, // bucle exacto 90° en cubo simétrico!
+      pitch: 0.44 + Math.sin(u * Math.PI * 2) * 0.06,
+      dist: 118.0 - Math.sin(u * Math.PI) * 8.0,
     };
   }
 
@@ -656,6 +691,7 @@ export class ModularCityWorld {
     demo = true,
   }) {
     let isMix = mode === 'mix' || mode === 'mix-reel';
+    let isRubik = mode === 'rubik' || mode === 'rubik-loop';
     let isMega4 = isMix && this.mixGridSize === 4;
     let activeCity = this.city;
     let activeStyleId = styleId;
@@ -666,14 +702,19 @@ export class ModularCityWorld {
     let gap = this.explodeGap;
     let target = this.camTarget;
     let halfH = this.camHalfH;
-    let perspective = !!(drone || droneTour);
-    let fov = 44 * Math.PI / 180;
-    let dist = clamp(halfH * 1.38, 10.5, 52.0);
+    let perspective = !!(drone || droneTour || isRubik);
+    let fov = isRubik ? (36 * Math.PI / 180) : (44 * Math.PI / 180);
+    let dist = isRubik ? 116.0 : clamp(halfH * 1.38, 10.5, 52.0);
     let yaw = Math.PI * 0.25 + yawOffset + (orbit ? time * 0.34 : (demo ? Math.sin(time * 0.42) * 0.07 : 0));
-    let pitch = perspective
-      ? clamp(0.32 + pitchOffset, 0.14, 0.90)
-      : clamp(this.camPitch + pitchOffset, 0.28, 1.04);
-    if (droneTour && mode !== 'reel' && mode !== 'mix-reel') {
+    let pitch = isRubik
+      ? clamp(0.42 + pitchOffset, -1.08, 1.12)
+      : perspective
+        ? clamp(0.32 + pitchOffset, 0.14, 0.90)
+        : clamp(this.camPitch + pitchOffset, 0.28, 1.04);
+    if (isRubik) {
+      target = [0, 0, 0.4];
+    }
+    if (droneTour && mode !== 'reel' && mode !== 'mix-reel' && !isRubik) {
       const tour = this._sampleDroneTour(activeCity, time, isMega4);
       target = tour.target;
       dist = tour.dist;
@@ -686,15 +727,28 @@ export class ModularCityWorld {
     let mixPrevKeys = this.mixPrevKeys;
     let mixSwaps = this.mixSwapProgress;
 
-    if (mode === 'reel') {
+    if (mode === 'rubik-loop') {
+      const lp = this.getRubikLoopState(reelTime, this.rubik.presetId);
+      this.rubik.applyDeterministicSequence(lp.rubikPreset, lp.rubikMoves, lp.rubikTime);
+      yaw = lp.yaw;
+      pitch = lp.pitch;
+      dist = lp.dist;
+    } else if (mode === 'reel') {
       reelMeta = this.getReelState(reelTime);
-      if (reelMeta.isMega4) {
+      if (reelMeta.isRubik) {
+        isRubik = true;
+        isMix = false;
+        isMega4 = false;
+        this.rubik.applyDeterministicSequence(reelMeta.rubikPreset, reelMeta.rubikMoves, reelMeta.rubikTime);
+      } else if (reelMeta.isMega4) {
+        isRubik = false;
         isMix = true;
         isMega4 = true;
         mixKeys = reelMeta.mixKeys;
         mixPrevKeys = reelMeta.mixPrevKeys;
         mixSwaps = reelMeta.mixSwaps;
       } else {
+        isRubik = false;
         const entry = this._getOrBuildCity(reelMeta.cityId);
         if (entry) activeCity = entry.city;
       }
@@ -714,6 +768,7 @@ export class ModularCityWorld {
     } else if (mode === 'mix-reel') {
       reelMeta = this.getMixReelState(reelTime);
       isMix = true;
+      isRubik = false;
       isMega4 = false;
       mixKeys = reelMeta.mixKeys;
       mixPrevKeys = reelMeta.mixPrevKeys;
@@ -737,50 +792,63 @@ export class ModularCityWorld {
       : (STYLES[activeStyleId] || STYLES['hora-dorada']);
     const env = { weather: activeWeather, nightFactor: theme.nightFactor, fireworks: activeFireworks };
 
-    let tileEntries;
+    this.dynBuilder.reset();
+    let staticDraws = [];
     let waterLevel = 0.18;
     let mistBoost = 0.0;
-    if (isMix) {
-      const slotDefs = isMega4 ? MIX_SLOTS_4X4 : MIX_SLOTS;
-      tileEntries = slotDefs.map((slot, i) => ({
-        slot,
-        tm: this._resolveTileMesh(mixKeys[i] || 'madrid:sol'),
-        prevTm: this._resolveTileMesh(mixPrevKeys[i] || mixKeys[i] || 'madrid:sol'),
-      }));
-      mistBoost = 0.03;
-    } else {
-      const entry = this._getOrBuildCity(activeCity.id);
-      tileEntries = entry.tileMeshes.map(tm => ({ slot: tm.def, tm }));
-      waterLevel = activeCity.waterLevel ?? 0.18;
-      mistBoost = activeCity.mistBoost ?? 0.0;
-    }
 
-    const draws = this._computeTileDraws(12.0, tileEntries, assemble, gap, isMix ? mixSwaps : null);
-
-    this.dynBuilder.reset();
-    const staticDraws = [];
-    for (const d of draws) {
-      staticDraws.push({ mesh: d.tm.mesh, offset: d.offset, visible: d.visible });
-      if (d.visible && d.tm.def.anim) {
-        d.tm.def.anim(this.dynBuilder, d.offset[0], d.offset[1], d.offset[2], time, this.actionBoost, env);
+    if (isRubik) {
+      staticDraws = this.rubik.buildStaticDraws(time);
+      if (activeFireworks) {
+        this.dynBuilder.fireworks(time, [
+          { x: -24.0, y:  22.0, z0: 14.0, zPeak: 30.0, radius: 5.5, period: 2.8, offset: 0.2 },
+          { x:  24.0, y: -22.0, z0: 12.0, zPeak: 28.0, radius: 5.2, period: 3.1, offset: 1.0 },
+          { x:  22.0, y:  24.0, z0: 15.0, zPeak: 31.0, radius: 5.4, period: 3.3, offset: 1.8 },
+          { x: -22.0, y: -20.0, z0: 14.0, zPeak: 29.0, radius: 5.0, period: 2.9, offset: 2.4 },
+        ], Math.max(0.85, theme.nightFactor));
       }
-    }
+    } else {
+      let tileEntries;
+      if (isMix) {
+        const slotDefs = isMega4 ? MIX_SLOTS_4X4 : MIX_SLOTS;
+        tileEntries = slotDefs.map((slot, i) => ({
+          slot,
+          tm: this._resolveTileMesh(mixKeys[i] || 'madrid:sol'),
+          prevTm: this._resolveTileMesh(mixPrevKeys[i] || mixKeys[i] || 'madrid:sol'),
+        }));
+        mistBoost = 0.03;
+      } else {
+        const entry = this._getOrBuildCity(activeCity.id);
+        tileEntries = entry.tileMeshes.map(tm => ({ slot: tm.def, tm }));
+        waterLevel = activeCity.waterLevel ?? 0.18;
+        mistBoost = activeCity.mistBoost ?? 0.0;
+      }
 
-    if (!isMix && gap < 0.25 && activeCity.animateCrossTile) {
-      activeCity.animateCrossTile(this.dynBuilder, time, assemble, env);
-    }
+      const draws = this._computeTileDraws(12.0, tileEntries, assemble, gap, isMix ? mixSwaps : null);
 
-    if (isMix && assemble > 0.75) {
-      this.dynBuilder.birdFlock(0.0, 2.0, isMega4 ? 10.2 : 8.6, isMega4 ? 10.5 : 7.2, time, 6, 0.34, 0.7);
-    }
-    if (activeFireworks && (isMix || (activeCity.id !== 'valencia' && activeCity.id !== 'granada'))) {
-      const spread = isMega4 ? 14.5 : 10.5;
-      this.dynBuilder.fireworks(time, [
-        { x: 0.0, y: 0.0, z0: 4.5, zPeak: 11.4, radius: 3.2, period: 3.2, offset: 0.2 },
-        { x: -spread, y: spread * 0.85, z0: 3.5, zPeak: 10.4, radius: 2.9, period: 3.6, offset: 1.3 },
-        { x: spread, y: -spread * 0.85, z0: 4.0, zPeak: 10.8, radius: 2.9, period: 3.5, offset: 2.3 },
-        { x: spread, y: spread * 0.85, z0: 3.5, zPeak: 10.2, radius: 2.8, period: 3.9, offset: 0.8 },
-      ], Math.max(0.85, theme.nightFactor));
+      for (const d of draws) {
+        staticDraws.push({ mesh: d.tm.mesh, offset: d.offset, visible: d.visible });
+        if (d.visible && d.tm.def.anim) {
+          d.tm.def.anim(this.dynBuilder, d.offset[0], d.offset[1], d.offset[2], time, this.actionBoost, env);
+        }
+      }
+
+      if (!isMix && gap < 0.25 && activeCity.animateCrossTile) {
+        activeCity.animateCrossTile(this.dynBuilder, time, assemble, env);
+      }
+
+      if (isMix && assemble > 0.75) {
+        this.dynBuilder.birdFlock(0.0, 2.0, isMega4 ? 10.2 : 8.6, isMega4 ? 10.5 : 7.2, time, 6, 0.34, 0.7);
+      }
+      if (activeFireworks && (isMix || (activeCity.id !== 'valencia' && activeCity.id !== 'granada'))) {
+        const spread = isMega4 ? 14.5 : 10.5;
+        this.dynBuilder.fireworks(time, [
+          { x: 0.0, y: 0.0, z0: 4.5, zPeak: 11.4, radius: 3.2, period: 3.2, offset: 0.2 },
+          { x: -spread, y: spread * 0.85, z0: 3.5, zPeak: 10.4, radius: 2.9, period: 3.6, offset: 1.3 },
+          { x: spread, y: -spread * 0.85, z0: 4.0, zPeak: 10.8, radius: 2.9, period: 3.5, offset: 2.3 },
+          { x: spread, y: spread * 0.85, z0: 3.5, zPeak: 10.2, radius: 2.8, period: 3.9, offset: 0.8 },
+        ], Math.max(0.85, theme.nightFactor));
+      }
     }
 
     const camObj = { yaw, pitch, target, orthoHalfH: halfH, perspective, fov, dist };
@@ -795,9 +863,15 @@ export class ModularCityWorld {
       dynamicBuilder: this.dynBuilder,
       waterLevel,
       mistBoost,
-      shadowExtent: isMega4 ? 42 : 30,
+      shadowExtent: isRubik ? 42 : isMega4 ? 42 : 30,
+      isCube: isRubik,
     });
 
-    return { theme, styleId: activeStyleId, cityId: isMix ? 'mix' : activeCity.id, reelMeta };
+    return {
+      theme,
+      styleId: activeStyleId,
+      cityId: isRubik ? 'rubik' : isMix ? 'mix' : activeCity.id,
+      reelMeta,
+    };
   }
 }

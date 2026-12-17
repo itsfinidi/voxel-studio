@@ -130,6 +130,46 @@ export class StudioAudio {
     osc.stop(now + 0.40);
   }
 
+  playRubikClack(pitch = 1.0) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
+    // Ruido corto filtrado (clic mecánico de encaje de piezas)
+    const len = Math.floor(sr * 0.045);
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const dt = i / sr;
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-dt * 145);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1650 * pitch, now);
+    bp.Q.value = 1.8;
+    const gn = this.ctx.createGain();
+    gn.gain.setValueAtTime(0.24, now);
+    gn.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    src.connect(bp);
+    bp.connect(gn);
+    gn.connect(this.ctx.destination);
+    src.start(now);
+
+    // Golpe seco resonante del cuerpo del cubo
+    const osc = this.ctx.createOscillator();
+    const go = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(290 * pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(115 * pitch, now + 0.055);
+    go.gain.setValueAtTime(0.16, now);
+    go.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(go);
+    go.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
   playSnap(pitch = 1.0) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
