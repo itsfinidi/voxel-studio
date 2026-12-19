@@ -32,8 +32,8 @@ export const SCENE_LIST = [
 export const SCENE_MAP = Object.fromEntries(SCENE_LIST.map(s => [s.meta.id, s]));
 
 const RES_PRESETS = {
-  hd: { city: [960, 540], single: [640, 360], quad: [480, 270], oct: [240, 270] },
-  retro: { city: [640, 360], single: [384, 216], quad: [240, 135], oct: [160, 180] },
+  hd:    { city: [960, 540], city9x16: [540, 960], single: [640, 360], quad: [480, 270], oct: [240, 270] },
+  retro: { city: [640, 360], city9x16: [360, 640], single: [384, 216], quad: [240, 135], oct: [160, 180] },
 };
 
 const BASE_YAW = Math.PI * 0.25;
@@ -91,6 +91,7 @@ export function mountStudio() {
     mapOpen: params.get('view') === 'map' || params.get('map') === '1',
     hoveredMapCity: null,
     res: params.get('res') === 'retro' ? 'retro' : 'hd',
+    aspect: params.get('aspect') === '9x16' ? '9x16' : '16x9',
     demo: params.get('demo') !== '0',
     orbit: params.get('orbit') === '1',
     selectedMixSlot: 0,
@@ -242,15 +243,20 @@ export function mountStudio() {
   }
 
   function drawCityPlaqueOnCtx(ctx, text) {
+    const cw = ctx.canvas.width;
+    const ch = ctx.canvas.height;
+    const isPort = ch > cw;
     ctx.save();
-    ctx.font = '800 32px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+    ctx.font = isPort
+      ? '800 22px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace'
+      : '800 32px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
     const label = `·  ${text}  ·`;
     const tw = Math.ceil(ctx.measureText(label).width);
-    const padX = 28;
-    const bw = tw + padX * 2;
-    const bh = 52;
-    const bx = Math.round((1920 - bw) * 0.5);
-    const by = 1080 - bh - 26;
+    const padX = isPort ? 18 : 28;
+    const bw = Math.min(cw - 32, tw + padX * 2);
+    const bh = isPort ? 44 : 52;
+    const bx = Math.round((cw - bw) * 0.5);
+    const by = ch - bh - (isPort ? 46 : 26);
 
     ctx.fillStyle = 'rgba(14, 13, 18, 0.92)';
     ctx.fillRect(bx, by, bw, bh);
@@ -269,7 +275,7 @@ export function mountStudio() {
     ctx.fillStyle = '#fff4c8';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 960, by + bh * 0.5 + 1);
+    ctx.fillText(label, cw * 0.5, by + bh * 0.5 + 1, bw - 24);
     ctx.restore();
   }
 
@@ -287,12 +293,16 @@ export function mountStudio() {
     rc.setCamera({ yaw, scale: baseScale * scaleMul, cx: rc.w * 0.5, cy: rc.h * cyRatio });
   }
 
+  function getCityCanvasSize() {
+    return state.aspect === '9x16' ? RES_PRESETS[state.res].city9x16 : RES_PRESETS[state.res].city;
+  }
+
   function buildCitySlot() {
     gridEl.innerHTML = '';
-    gridEl.className = 'layout-single';
+    gridEl.className = state.aspect === '9x16' ? 'layout-single aspect-9x16' : 'layout-single';
     slots = [];
 
-    const [w, h] = RES_PRESETS[state.res].city;
+    const [w, h] = getCityCanvasSize();
     const cell = document.createElement('div');
     cell.className = 'cell';
     const canvas = document.createElement('canvas');
@@ -427,11 +437,12 @@ export function mountStudio() {
   let currentLayout = '';
   function ensureLayout() {
     if (isWebGLView()) {
-      const key = `city:${state.res}`;
+      const key = `city:${state.res}:${state.aspect}`;
       if (key !== currentLayout) {
         currentLayout = key;
+        gridEl.classList.toggle('aspect-9x16', state.aspect === '9x16');
+        const [w, h] = getCityCanvasSize();
         if (cityWorld && cityCanvas) {
-          const [w, h] = RES_PRESETS[state.res].city;
           cityWorld.resize(w, h);
         } else {
           buildCitySlot();
@@ -439,6 +450,7 @@ export function mountStudio() {
       }
       return;
     }
+    gridEl.classList.remove('aspect-9x16');
     const want = state.view === 'hero' ? 'single' : state.view === 'gallery' ? 'oct' : 'quad';
     const key = `v1:${want}:${state.res}`;
     if (key !== currentLayout) {
@@ -473,26 +485,10 @@ export function mountStudio() {
         droneTour: state.droneTour,
         yawOffset: state.yawOffset,
         pitchOffset: state.pitchOffset,
+        zoomBias: state.zoomBias,
         orbit: state.orbit,
         demo: state.demo,
       });
-      // En modo Rubik aplicamos zoomBias sobre la distancia de cámara para acercarse a micro-detalles!
-      if (state.view === 'rubik' && state.zoomBias !== 1.0) {
-        const savedDist = cityWorld.lastCamera.dist;
-        const zoomCam = { ...cityWorld.lastCamera, dist: Math.max(42.0, Math.min(126.0, savedDist * state.zoomBias)) };
-        cityWorld.engine.render({
-          camera: zoomCam,
-          theme: lastCityRender.theme,
-          weather: state.weather === 'auto' ? 'clear' : state.weather,
-          time: state.time,
-          staticDraws: cityWorld.rubik.buildStaticDraws(state.time),
-          dynamicBuilder: cityWorld.dynBuilder,
-          waterLevel: 0.18,
-          mistBoost: 0.0,
-          shadowExtent: 42,
-          isCube: true,
-        });
-      }
       if (state.view === 'city' || state.view === 'mix') cityWorld.camHalfH = savedHalfH;
       updateThemeChrome(lastCityRender.theme);
 
@@ -542,7 +538,7 @@ export function mountStudio() {
         } else if (state.view === 'rubik') {
           cityHud.style.display = '';
           const topCity = CITY_MAP[cityWorld.rubik.getTopFaceCityId()]?.name || 'Ronda';
-          cityHud.textContent = `CUBO RUBIK 3×3×3 · Arriba: ${topCity} · Arrastra 360° · Rueda zoom · Teclas U/D/R/L/F/B`;
+          cityHud.textContent = `CUBO RUBIK 3×3×3 · Arriba: ${topCity} · Arrastra sobre cara para girar · Fuera para orbitar · Teclas U/D/R/L/F/B`;
         } else if (state.view === 'mix') {
           cityHud.style.display = '';
           const slotDefs = cityWorld.getActiveMixSlots();
@@ -597,20 +593,27 @@ export function mountStudio() {
   let recStartMs = 0;
 
   function blitComposite() {
+    const outW = (state.aspect === '9x16' && isWebGLView()) ? 1080 : 1920;
+    const outH = (state.aspect === '9x16' && isWebGLView()) ? 1920 : 1080;
+    if (compCanvas.width !== outW || compCanvas.height !== outH) {
+      compCanvas.width = outW;
+      compCanvas.height = outH;
+    }
+    const isPort = outH > outW;
     compCtx.imageSmoothingEnabled = false;
     compCtx.fillStyle = '#0e1222';
-    compCtx.fillRect(0, 0, 1920, 1080);
+    compCtx.fillRect(0, 0, outW, outH);
 
     const reelMapIntro = state.view === 'reel' && !!lastCityRender?.reelMeta?.mapIntro;
     if (state.mapOpen || reelMapIntro) {
-      renderSpainMap(compCtx, 1920, 1080, {
+      renderSpainMap(compCtx, outW, outH, {
         time: state.time,
         activeCityId: reelMapIntro ? lastCityRender.reelMeta.mapActiveCity : state.cityId,
         hoveredCityId: reelMapIntro ? null : state.hoveredMapCity,
         revealProgress: reelMapIntro ? lastCityRender.reelMeta.mapProgress : 1.0,
         subtitle: reelMapIntro
-          ? 'VOXEL STUDIO 7.0 · 18 CIUDADES DE ESPAÑA · 162 PIEZAS · 3 CUBOS'
-          : '18 CIUDADES DE ESPAÑA · 162 PIEZAS · 3 CUBOS RUBIK · TOUR DRON 3D',
+          ? 'VOXEL STUDIO 8.0 · 18 CIUDADES · 162 PIEZAS · 3 CUBOS'
+          : '18 CIUDADES DE ESPAÑA · 162 PIEZAS · CUBO RUBIK VIVO · TOUR DRON 3D',
       });
       if (recording) {
         const sec = Math.floor((performance.now() - recStartMs) / 1000);
@@ -622,12 +625,12 @@ export function mountStudio() {
 
     const n = slots.length;
     if (n === 1) {
-      compCtx.drawImage(slots[0].canvas, 0, 0, 1920, 1080);
+      compCtx.drawImage(slots[0].canvas, 0, 0, outW, outH);
     } else if (n === 4) {
-      const gap = 4, cw = (1920 - gap) / 2, ch = (1080 - gap) / 2;
+      const gap = 4, cw = (outW - gap) / 2, ch = (outH - gap) / 2;
       for (let i = 0; i < 4; i++) compCtx.drawImage(slots[i].canvas, (i % 2) * (cw + gap), ((i / 2) | 0) * (ch + gap), cw, ch);
     } else if (n === 8) {
-      const gap = 4, cw = (1920 - gap * 3) / 4, ch = (1080 - gap) / 2;
+      const gap = 4, cw = (outW - gap * 3) / 4, ch = (outH - gap) / 2;
       for (let i = 0; i < 8; i++) compCtx.drawImage(slots[i].canvas, (i % 4) * (cw + gap), ((i / 4) | 0) * (ch + gap), cw, ch);
     }
 
@@ -640,11 +643,16 @@ export function mountStudio() {
       const r = lastCityRender.reelMeta;
       if (r.caption) {
         compCtx.save();
-        compCtx.font = '700 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.font = isPort
+          ? '700 22px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace'
+          : '700 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
         const tw = compCtx.measureText(r.caption).width;
-        const padX = 26, boxW = tw + padX * 2, boxH = 50;
-        const bx = (1920 - boxW) * 0.5, by = 32;
-        compCtx.fillStyle = 'rgba(11, 14, 25, 0.84)';
+        const padX = isPort ? 18 : 26;
+        const boxW = Math.min(outW - 36, tw + padX * 2);
+        const boxH = isPort ? 44 : 50;
+        const bx = (outW - boxW) * 0.5;
+        const by = isPort ? 64 : 32;
+        compCtx.fillStyle = 'rgba(11, 14, 25, 0.86)';
         compCtx.fillRect(bx, by, boxW, boxH);
         compCtx.strokeStyle = '#e8be58';
         compCtx.lineWidth = 3;
@@ -652,13 +660,16 @@ export function mountStudio() {
         compCtx.fillStyle = '#fff6ce';
         compCtx.textAlign = 'center';
         compCtx.textBaseline = 'middle';
-        compCtx.fillText(r.caption, 960, by + boxH * 0.5 + 1);
+        compCtx.fillText(r.caption, outW * 0.5, by + boxH * 0.5 + 1, boxW - 20);
         compCtx.restore();
       }
       if (r.endCard) {
         compCtx.save();
         compCtx.fillStyle = 'rgba(11, 14, 25, 0.90)';
-        const bw = 1120, bh = 216, bx = (1920 - bw) * 0.5, by = (1080 - bh) * 0.5;
+        const bw = isPort ? outW - 64 : 1120;
+        const bh = isPort ? 200 : 216;
+        const bx = (outW - bw) * 0.5;
+        const by = (outH - bh) * 0.5;
         compCtx.fillRect(bx, by, bw, bh);
         compCtx.strokeStyle = '#e8be58';
         compCtx.lineWidth = 4;
@@ -666,11 +677,15 @@ export function mountStudio() {
         compCtx.textAlign = 'center';
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
-        compCtx.font = '700 44px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 6.0 · 14 CITIES OF SPAIN', 960, by + 78);
+        compCtx.font = isPort
+          ? '700 34px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace'
+          : '700 44px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 8.0 · SPAIN RUBIK CUBE', outW * 0.5, by + (isPort ? 72 : 78), bw - 36);
         compCtx.fillStyle = '#9cc4ff';
-        compCtx.font = '600 26px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endSub || 'SEGOVIA · CÓRDOBA · PALMA · TENERIFE · RETRO PALETTES · MIT', 960, by + 148);
+        compCtx.font = isPort
+          ? '600 20px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace'
+          : '600 26px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText(r.endSub || '18 CITIES · LIVE 6-FACE GRAVITY · TOUCH TWIST · MIT', outW * 0.5, by + (isPort ? 136 : 148), bw - 36);
         compCtx.restore();
       }
     }
@@ -795,10 +810,21 @@ export function mountStudio() {
     if (!skipRender) renderFrame();
   }
 
-  // Arrastre X/Y (1 dedo/ratón) + Multi-touch móvil (pinch-to-zoom + giro con 2 dedos) + rueda zoom
+  // Arrastre X/Y (1 dedo/ratón) + Raycast directo sobre Cubo Rubik para girar capas + Multi-touch móvil + rueda zoom
   let dragging = false, draggingMoved = false, dragStartX = 0, dragStartY = 0, dragStartYaw = 0, dragStartPitch = 0;
+  let rubikDragPick = null, rubikDragTriggered = false;
   const activePointers = new Map();
   let pinchStartDist = 0, pinchStartZoom = 1.0, pinchStartAng = 0, pinchStartYaw = 0;
+
+  function clientToCanvasNDC(clientX, clientY) {
+    if (!cityCanvas) return null;
+    const rect = cityCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return [
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((clientY - rect.top) / rect.height) * 2,
+    ];
+  }
 
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('#bar') || e.target.closest('#mix-panel') || e.target.closest('#rubik-panel') || e.target.closest('#map-overlay')) return;
@@ -810,6 +836,7 @@ export function mountStudio() {
       pinchStartAng = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
       pinchStartYaw = state.yawOffset;
       dragging = false;
+      rubikDragPick = null;
       draggingMoved = true;
       return;
     }
@@ -819,6 +846,17 @@ export function mountStudio() {
     dragStartY = e.clientY;
     dragStartYaw = state.yawOffset;
     dragStartPitch = state.pitchOffset;
+    rubikDragPick = null;
+    rubikDragTriggered = false;
+
+    // En modo Cubo Rubik: si el usuario toca una cara del cubo (sin botón derecho), prepara giro directo de capa!
+    if (state.view === 'rubik' && cityWorld && cityCanvas && e.button !== 2) {
+      const ndc = clientToCanvasNDC(e.clientX, e.clientY);
+      if (ndc) {
+        const hit = cityWorld.pickRubikFace(ndc[0], ndc[1], state.time);
+        if (hit) rubikDragPick = hit;
+      }
+    }
   });
   window.addEventListener('pointermove', e => {
     if (activePointers.has(e.pointerId)) {
@@ -832,10 +870,33 @@ export function mountStudio() {
       state.yawOffset = pinchStartYaw + (ang - pinchStartAng) * 0.9;
       return;
     }
-    if (!dragging) return;
+    if (!dragging) {
+      // Cursor táctil inteligente al pasar el ratón por las caras del Cubo de Rubik
+      if (state.view === 'rubik' && cityWorld && cityCanvas && !state.mapOpen) {
+        const ndc = clientToCanvasNDC(e.clientX, e.clientY);
+        const overCube = ndc && Math.abs(ndc[0]) <= 1 && Math.abs(ndc[1]) <= 1 && !!cityWorld.pickRubikFace(ndc[0], ndc[1], state.time);
+        stage.style.cursor = overCube ? 'pointer' : 'grab';
+      } else {
+        stage.style.cursor = 'grab';
+      }
+      return;
+    }
     const dx = e.clientX - dragStartX;
     const dy = e.clientY - dragStartY;
     if (Math.abs(dx) > 5 || Math.abs(dy) > 5) draggingMoved = true;
+
+    if (rubikDragPick) {
+      if (!rubikDragTriggered && Math.hypot(dx, dy) >= 22) {
+        const move = cityWorld?.rubik?.resolveDragMove(rubikDragPick, dx, dy);
+        if (move) {
+          cityWorld.rubik.enqueueMove(move, { isUserMove: true });
+          rubikDragTriggered = true;
+          renderFrame();
+        }
+      }
+      return;
+    }
+
     state.yawOffset = dragStartYaw + dx * 0.008;
     const minP = state.view === 'rubik' ? -1.42 : -0.30;
     const maxP = state.view === 'rubik' ?  0.72 :  0.42;
@@ -843,7 +904,11 @@ export function mountStudio() {
   });
   const endPointer = e => {
     activePointers.delete(e.pointerId);
-    if (activePointers.size < 2) dragging = false;
+    if (activePointers.size < 2) {
+      dragging = false;
+      rubikDragPick = null;
+      rubikDragTriggered = false;
+    }
   };
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
@@ -925,9 +990,15 @@ export function mountStudio() {
       resBtn.classList.toggle('active', state.res === 'hd');
     }
 
+    const aspBtn = document.getElementById('btn-aspect');
+    if (aspBtn) {
+      aspBtn.textContent = state.aspect === '9x16' ? '📱 9:16' : '16:9';
+      aspBtn.classList.toggle('active', state.aspect === '9x16');
+    }
+
     const cleanLink = document.getElementById('btn-clean');
     if (cleanLink) {
-      cleanLink.href = `?clean=1&demo=1&view=${state.view}&city=${state.cityId}&tile=${state.tileId}&assemble=${state.assemble}&style=${state.styleId}&weather=${state.weather}&fireworks=${state.fireworks ? 1 : 0}&res=${state.res}`;
+      cleanLink.href = `?clean=1&demo=1&view=${state.view}&city=${state.cityId}&tile=${state.tileId}&assemble=${state.assemble}&style=${state.styleId}&weather=${state.weather}&fireworks=${state.fireworks ? 1 : 0}&res=${state.res}&aspect=${state.aspect}`;
     }
   }
 
@@ -1310,6 +1381,12 @@ export function mountStudio() {
     syncUI();
     renderFrame();
   });
+  document.getElementById('btn-aspect')?.addEventListener('click', () => {
+    state.aspect = state.aspect === '9x16' ? '16x9' : '9x16';
+    audio.playSnap(state.aspect === '9x16' ? 1.2 : 0.9);
+    syncUI();
+    renderFrame();
+  });
   document.getElementById('btn-action')?.addEventListener('click', () => {
     audio.playChime();
     if (isWebGLView() && cityWorld) cityWorld.triggerAction();
@@ -1435,6 +1512,19 @@ export function mountStudio() {
       state.reelTime = sec;
       state.time = sec;
       renderFrame();
+    },
+    setAspect(asp) {
+      state.aspect = asp === '9x16' ? '9x16' : '16x9';
+      syncUI();
+      renderFrame();
+    },
+    testRubikDrag(ndcX, ndcY, dx, dy) {
+      if (!cityWorld) return null;
+      const pick = cityWorld.pickRubikFace(ndcX, ndcY, state.time);
+      if (!pick) return null;
+      const move = cityWorld.rubik.resolveDragMove(pick, dx, dy);
+      if (move) cityWorld.rubik.enqueueMove(move, { isUserMove: true });
+      return { pick, move };
     },
     setFireworks(on) { state.fireworks = !!on; syncUI(); renderFrame(); },
     setScene(id) { if (SCENE_MAP[id]) { state.sceneId = id; syncUI(); renderFrame(); } },

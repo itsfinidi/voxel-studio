@@ -1,26 +1,31 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 7.0 — Cubo de Rubik 3×3×3 · 18 Ciudades de España · 6 Climas & Tour Dron 3D
+# 🇪🇸 Voxel Studio 8.0 — Cubo de Rubik 3×3×3 Vivo · 18 Ciudades · Arrastre Táctil 3D & 9:16 Nativo
 
-### Dioramas modulares ensamblables y Cubo de Rubik 3D jugable en pixel art fino (WebGL2 nativo · 0 dependencias)
+### Dioramas modulares ensamblables y Cubo de Rubik 3D jugable con gravedad local viva (WebGL2 nativo · 0 dependencias)
 
-**18 Ciudades (162 piezas animadas) · 3 Cubos de Rubik completos sin repetir ciudad · Cubo 6 Climas (Día/Noche/Nieve simultáneo) · Reto Diario · Ronda, Salamanca, Málaga & Mérida · 0 librerías**
+**18 Ciudades (162 piezas animadas) · Gravedad local viva en las 6 caras del Cubo · Arrastra cualquier cara para girar capas (Raycasting 3D) · Formato móvil 9:16 nativo (`540×960 ×2 = 1080×1920`) · 6 Climas · Reto Diario · 0 librerías**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://itsfinidi.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
-[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v7%20Rubik%20+%206%20Climas%20+%20Dron-8b5cf6?style=flat-square)](#arquitectura-del-motor-v70)
+[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v8%20Gravedad%206%20Caras%20+%20Raycast%203D%20+%209:16-8b5cf6?style=flat-square)](#arquitectura-del-motor-v80)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
 [![Modular Cities](https://img.shields.io/badge/Ciudades-18%20Ciudades%20·%20162%20Tiles%20·%203%20Cubos-f97316?style=flat-square)](#ciudades-modulares-disponibles-18--3×3--162-piezas)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 7.0 — Cubo de Rubik 3×3×3 jugable con ciudades de España sobre fondo Estudio Minimalista](assets/rubik-espana-hero.png)
+![Voxel Studio 8.0 — Cubo de Rubik 3×3×3 vivo con gravedad local en las 6 caras (barcos, coches y fuentes en vertical!)](assets/rubik-espana-hero.png)
 
-![Voxel Studio 7.0 — Cubo 6 Climas: Ronda de día, Madrid de noche y Segovia nevada girando al mismo tiempo](assets/rubik-6-climas.png)
+![Voxel Studio 8.0 — Cubo 6 Climas con tráfico nocturno y nieve en las 6 caras simultáneamente](assets/rubik-6-climas.png)
+
+<p align="center">
+  <img src="assets/rubik-vertical-9x16.png" width="44%" alt="Voxel Studio 8.0 — Render vertical móvil nativo 1080×1920 sin bandas" />
+  <img src="assets/rubik-climas-9x16.png" width="44%" alt="Voxel Studio 8.0 — Cubo 6 Climas en vertical 1080×1920 nativo" />
+</p>
 
 ![Voxel Studio 7.0 — 4 nuevas ciudades en resolución nativa 1920×1080: Ronda, Salamanca, Málaga y Mérida](assets/nuevas-4-ciudades-v7.png)
 
@@ -33,6 +38,14 @@
 *Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
 </div>
+
+---
+
+## ✨ Novedades en v8.0 — Cubo Vivo, Raycasting 3D Táctil y 9:16 Nativo
+
+- **Gravedad local viva en las 6 caras del Cubo de Rubik:** coches, ferries, veleros, surfistas, molinos giratorios, fuentes, cascada del Tajo y el teleférico del Teide se animan en tiempo real pegados a cada cara del cubo (incluyendo faros nocturnos en el modo `6 Climas`), ¡incluso en mitad de un giro de 90°!
+- **Arrastre táctil 3D directo sobre el Cubo (Raycasting):** toca o haz clic sobre cualquier casilla y arrastra en la dirección deseada para girar físicamente esa fila o columna con el gesto; arrastra fuera del cubo para orbitar la cámara 360°.
+- **Modo Vertical Móvil Nativo `9:16` (`📱 9:16` o `?aspect=9x16`):** renderizado entero nativo `540×960 ×2 = 1080×1920` (o `360×640 ×3` en Retro) con encuadre vertical automático para móvil y grabación directa 1080×1920 sin bandas borrosas.
 
 ---
 
@@ -62,7 +75,7 @@
 
 ---
 
-## 🚀 Arquitectura del motor v7.0
+## 🚀 Arquitectura del motor v8.0
 
 - **WebGL2 nativo 100 % propio (`src/webgl-voxel.js` + `src/rubik.js`, 0 dependencias):**
   - Render entero `960×540` (`×2 = 1920×1080`, `HD`) o `640×360` (`×3`, `Retro`) con `GL_NEAREST`, *texel snapping* ortográfico y matrices `mat4` completas por tile para el Cubo de Rubik 3×3×3.

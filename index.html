@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 7.0 · Cubo de Rubik 3×3×3 · 18 Ciudades de España · WebGL2</title>
+<title>Voxel Studio 8.0 · Cubo de Rubik 3×3×3 Vivo · 18 Ciudades · 9:16 Nativo</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141c'/><rect x='3' y='3' width='10' height='10' fill='%23e8be58'/></svg>">
 <style>
   :root {
@@ -153,6 +153,14 @@
   body.clean #grid {
     width: min(100vw, calc(100vh * 16 / 9));
     height: min(100vh, calc(100vw * 9 / 16));
+  }
+  #grid.aspect-9x16 {
+    width: min(100%, calc((100vh - 60px) * 9 / 16));
+    aspect-ratio: 9 / 16;
+  }
+  body.clean #grid.aspect-9x16 {
+    width: min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
   }
 
   #grid.layout-single { grid-template-columns: 1fr; grid-template-rows: 1fr; gap: 0; }
@@ -384,8 +392,8 @@
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v7.0</span>
-      <small>18 Ciudades · Cubo Rubik · 6 Climas · Dron</small>
+      VOXEL STUDIO <span class="ver">v8.0</span>
+      <small>18 Ciudades · Cubo Vivo · Táctil 3D · 9:16</small>
     </div>
     <div class="groups">
       <div class="grp" title="Cubo de Rubik 3×3×3, Mapa de España, 18 ciudades y modos">
@@ -451,6 +459,7 @@
         <button class="btn" id="btn-fireworks" title="Fuegos artificiales 3D">🎆</button>
         <button class="btn" id="btn-audio" title="Activar/silenciar audio procedural en vivo">🔇</button>
         <button class="btn" id="btn-res" title="Alternar densidad fina (960×540) / Retro (640×360)">HD</button>
+        <button class="btn" id="btn-aspect" title="Alternar formato panorámico 16:9 / vertical móvil nativo 9:16 (1080×1920)">16:9</button>
         <button class="btn" id="btn-action" title="Activar olas, fuentes y campanadas">⚡</button>
         <button class="btn" id="btn-png" title="Exportar postal PNG nativa 1920×1080">📷</button>
         <button class="btn" id="btn-rec" title="Grabar vídeo WebM 1920×1080 a 60 fps">🎥</button>

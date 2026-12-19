@@ -241,6 +241,14 @@ export class ModularCityWorld {
   }
 
   /**
+   * Raycasting 3D exacto sobre las 6 caras del Cubo de Rubik para girar capas arrastrando con el ratón/dedo.
+   */
+  pickRubikFace(ndcX, ndcY, time = 0) {
+    const ray = this.engine.getCameraRay(ndcX, ndcY, this.lastCamera);
+    return this.rubik.pickCubeFace(ray.origin, ray.dir, time);
+  }
+
+  /**
    * Traduce un clic en el canvas al slot exacto de la cuadrícula 3×3 o 4×4.
    */
   pickGridCoord(ndcX, ndcY, isMix = false) {
@@ -402,7 +410,7 @@ export class ModularCityWorld {
         dist: lerp(124.0, 108.0, Math.sin(eu * Math.PI)),
         yaw: baseYaw - 0.16 + eu * 0.56,
         pitch: lerp(0.48, 0.38, Math.sin(eu * Math.PI)),
-        caption: t < 3.2 ? '18 SPANISH CITIES · 3×3×3 PLAYABLE RUBIK CUBE' : 'AUTO-SOLVE · PURE WEBGL2 · ZERO LIBRARIES',
+        caption: t < 3.2 ? '18 SPANISH CITIES · LIVE GRAVITY RUBIK CUBE' : 'DRAG ANY FACE TO TWIST · PURE WEBGL2 · ZERO LIBS',
         endCard: false,
       };
     }
@@ -518,16 +526,16 @@ export class ModularCityWorld {
       rubikPreset: 'clasicos',
       rubikMoves: finaleMoves,
       rubikTime: lt,
-      plaqueText: 'VOXEL STUDIO 7.0 · 18 CIUDADES · 3 CUBOS RUBIK',
+      plaqueText: 'VOXEL STUDIO 8.0 · 18 CIUDADES · GRAVEDAD LOCAL',
       cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: null, weather: 'clear', fireworks: true,
       target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
       dist: lerp(114.0, 126.0, eu),
       yaw: baseYaw - 0.14 + eu * 0.64,
       pitch: lerp(0.44, 0.48, eu),
-      caption: t < 27.9 ? 'DAILY SPAIN CUBE CHALLENGE · 3 FULL RUBIK CUBES' : null,
+      caption: t < 27.9 ? 'DAILY SPAIN CUBE · TOUCH TWIST · NATIVE 9:16' : null,
       endCard: t >= 27.9,
-      endTitle: 'VOXEL STUDIO 7.0 · SPAIN RUBIK CUBE',
-      endSub: '18 CITIES · 162 TILES · 3 RUBIK CUBES · WEBGL2 · MIT',
+      endTitle: 'VOXEL STUDIO 8.0 · SPAIN RUBIK CUBE',
+      endSub: '18 CITIES · LIVE 6-FACE GRAVITY · TOUCH TWIST · MIT',
     };
   }
 
@@ -687,6 +695,7 @@ export class ModularCityWorld {
     droneTour = false,
     yawOffset = 0,
     pitchOffset = 0,
+    zoomBias = 1.0,
     orbit = false,
     demo = true,
   }) {
@@ -704,7 +713,7 @@ export class ModularCityWorld {
     let halfH = this.camHalfH;
     let perspective = !!(drone || droneTour || isRubik);
     let fov = isRubik ? (36 * Math.PI / 180) : (44 * Math.PI / 180);
-    let dist = isRubik ? 116.0 : clamp(halfH * 1.38, 10.5, 52.0);
+    let dist = isRubik ? clamp(116.0 * zoomBias, 48.0, 158.0) : clamp(halfH * 1.38, 10.5, 52.0);
     let yaw = Math.PI * 0.25 + yawOffset + (orbit ? time * 0.34 : (demo ? Math.sin(time * 0.42) * 0.07 : 0));
     let pitch = isRubik
       ? clamp(0.42 + pitchOffset, -1.08, 1.12)
@@ -798,7 +807,7 @@ export class ModularCityWorld {
     let mistBoost = 0.0;
 
     if (isRubik) {
-      staticDraws = this.rubik.buildStaticDraws(time);
+      staticDraws = this.rubik.buildStaticDraws(time, this.dynBuilder, this.actionBoost, env);
       if (activeFireworks) {
         this.dynBuilder.fireworks(time, [
           { x: -24.0, y:  22.0, z0: 14.0, zPeak: 30.0, radius: 5.5, period: 2.8, offset: 0.2 },
@@ -848,6 +857,20 @@ export class ModularCityWorld {
           { x: spread, y: -spread * 0.85, z0: 4.0, zPeak: 10.8, radius: 2.9, period: 3.5, offset: 2.3 },
           { x: spread, y: spread * 0.85, z0: 3.5, zPeak: 10.2, radius: 2.8, period: 3.9, offset: 0.8 },
         ], Math.max(0.85, theme.nightFactor));
+      }
+    }
+
+    // Encuadre inteligente automático para formato vertical nativo 9:16 (540×960 ×2 = 1080×1920 móvil X!)
+    const isPortrait = this.engine.h > this.engine.w;
+    if (isPortrait) {
+      if (isRubik) {
+        fov = 48 * Math.PI / 180;
+        dist *= 1.18;
+      } else if (perspective) {
+        fov = 56 * Math.PI / 180;
+        dist *= 1.48;
+      } else {
+        halfH *= 1.88;
       }
     }
 

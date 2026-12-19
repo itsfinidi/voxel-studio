@@ -55,12 +55,18 @@ export class VoxelMeshBuilder {
     this.vertCount = 0;
     this.lights = [];
     this.groupCounter = 1;
+    this.transform = null; // mat4 opcional para gravedad local en las 6 caras del Cubo Rubik!
   }
 
   reset() {
     this.vertCount = 0;
     this.lights.length = 0;
     this.groupCounter = 1;
+    this.transform = null;
+  }
+
+  setTransform(mat4) {
+    this.transform = mat4 || null;
   }
 
   nextGroup() {
@@ -79,7 +85,15 @@ export class VoxelMeshBuilder {
   }
 
   addLight(x, y, z, radius, rgb, intensity = 1.0) {
-    this.lights.push({ x, y, z, radius, rgb, intensity });
+    const m = this.transform;
+    if (m) {
+      const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+      const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+      const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+      this.lights.push({ x: wx, y: wy, z: wz, radius, rgb, intensity });
+    } else {
+      this.lights.push({ x, y, z, radius, rgb, intensity });
+    }
   }
 
   tri(p0, p1, p2, nx, ny, nz, rgb, mat = MAT_STONE, param = 0, group = 1) {
@@ -88,13 +102,29 @@ export class VoxelMeshBuilder {
     let o = this.vertCount * FLOATS_PER_VERT;
     const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
     const gNorm = (group & 255) / 255;
+    const m = this.transform;
     const pts = [p0, p1, p2];
-    for (let i = 0; i < 3; i++) {
-      const p = pts[i];
-      d[o++] = p[0]; d[o++] = p[1]; d[o++] = p[2];
-      d[o++] = nx;   d[o++] = ny;   d[o++] = nz;
-      d[o++] = r;    d[o++] = g;    d[o++] = b;
-      d[o++] = mat;  d[o++] = param; d[o++] = gNorm;
+    if (m) {
+      const wnx = m[0] * nx + m[4] * ny + m[8] * nz;
+      const wny = m[1] * nx + m[5] * ny + m[9] * nz;
+      const wnz = m[2] * nx + m[6] * ny + m[10] * nz;
+      for (let i = 0; i < 3; i++) {
+        const p = pts[i];
+        d[o++] = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12];
+        d[o++] = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
+        d[o++] = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14];
+        d[o++] = wnx;  d[o++] = wny;  d[o++] = wnz;
+        d[o++] = r;    d[o++] = g;    d[o++] = b;
+        d[o++] = mat;  d[o++] = param; d[o++] = gNorm;
+      }
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const p = pts[i];
+        d[o++] = p[0]; d[o++] = p[1]; d[o++] = p[2];
+        d[o++] = nx;   d[o++] = ny;   d[o++] = nz;
+        d[o++] = r;    d[o++] = g;    d[o++] = b;
+        d[o++] = mat;  d[o++] = param; d[o++] = gNorm;
+      }
     }
     this.vertCount += 3;
   }
@@ -1645,8 +1675,11 @@ vec3 renderSky(vec2 px, vec2 uv, float bv) {
     vec2 c = uv - vec2(0.5, 0.52);
     float rad = length(c * vec2(1.15, 1.0));
     vec3 bg = mix(uBgTop, uBgBottom, clamp(rad * 1.18, 0.0, 1.0));
-    // Sombra de contacto elíptica suave bajo el cubo/maqueta flotante
-    vec2 sc = (uv - vec2(0.5, 0.145)) / vec2(0.24, 0.052);
+    // Sombra de contacto elíptica adaptada a 16:9 horizontal y 9:16 vertical nativo
+    bool isPort = uRes.y > uRes.x;
+    vec2 shCenter = isPort ? vec2(0.5, 0.255) : vec2(0.5, 0.145);
+    vec2 shRadii = isPort ? vec2(0.38, 0.036) : vec2(0.24, 0.052);
+    vec2 sc = (uv - shCenter) / shRadii;
     float sd2 = dot(sc, sc);
     if (sd2 < 1.35) {
       float sh = smoothstep(1.35, 0.08, sd2) * (uCubeMode == 1 ? 0.24 : 0.14);
@@ -2251,6 +2284,56 @@ export class WebGLVoxelEngine {
   }
 
   /**
+   * Genera el rayo 3D exacto (origin, dir normalizado) desde coordenadas NDC [-1, 1] para raycasting sobre el Cubo Rubik.
+   */
+  getCameraRay(ndcX, ndcY, camera) {
+    const aspect = this.w / this.h;
+    const halfH = camera.orthoHalfH ?? 14.0;
+    const halfW = halfH * aspect;
+    const yaw = camera.yaw ?? Math.PI * 0.25;
+    const pitch = camera.pitch ?? 0.60;
+    const target = camera.target || [0, 0, 1.0];
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const zx = Math.sin(yaw) * cosP, zy = Math.cos(yaw) * cosP, zz = sinP;
+    let rx = -zy, ry = zx;
+    const rLen = Math.hypot(rx, ry) || 1;
+    rx /= rLen; ry /= rLen;
+    const ux = -zz * ry, uy = zz * rx, uz = zx * ry - zy * rx;
+
+    if (camera.perspective) {
+      const fovRad = camera.fov ?? (42 * Math.PI / 180);
+      const dist = camera.dist ?? Math.max(12.0, halfH * 1.95);
+      const origin = [target[0] + zx * dist, target[1] + zy * dist, target[2] + zz * dist];
+      const tanH = Math.tan(fovRad * 0.5);
+      const tanW = tanH * aspect;
+      let dx = -zx + rx * (ndcX * tanW) + ux * (ndcY * tanH);
+      let dy = -zy + ry * (ndcX * tanW) + uy * (ndcY * tanH);
+      let dz = -zz + uz * (ndcY * tanH);
+      const len = Math.hypot(dx, dy, dz) || 1;
+      return { origin, dir: [dx / len, dy / len, dz / len] };
+    }
+    const origin = [
+      target[0] + rx * (ndcX * halfW) + ux * (ndcY * halfH) + zx * 60.0,
+      target[1] + ry * (ndcX * halfW) + uy * (ndcY * halfH) + zy * 60.0,
+      target[2] + uz * (ndcY * halfH) + zz * 60.0,
+    ];
+    return { origin, dir: [-zx, -zy, -zz] };
+  }
+
+  /**
+   * Proyecta un punto 3D del mundo a coordenadas NDC [x, y] usando la última matriz VP renderizada.
+   */
+  projectToNDC(worldPos) {
+    const m = this.lastVP;
+    if (!m) return [0, 0];
+    const [x, y, z] = worldPos;
+    const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+    const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+    const cw = m[3] * x + m[7] * y + m[11] * z + m[15] || 1e-5;
+    return [cx / cw, cy / cw];
+  }
+
+  /**
    * Intersección exacta entre un clic de pantalla (ndcX, ndcY en [-1, 1]) y el plano horizontal z = zPlane.
    * Soporta tanto cámara isométrica ortográfica como cámara perspectiva (Modo Dron).
    */
@@ -2315,6 +2398,7 @@ export class WebGLVoxelEngine {
       : mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, isCube ? 220.0 : 140.0);
     const view = mat4LookAt(eye, target, [0, 0, 1]);
     const vp = mat4Mul(proj, view);
+    this.lastVP = vp;
     // Texel snapping sutil en cámara ortográfica para reducir el shimmer sub-píxel
     if (!isPersp && camera.snap !== false) {
       const pxW = 2.0 / this.w;

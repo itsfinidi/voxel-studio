@@ -1,26 +1,31 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 7.0 — Playable 3×3×3 Spain Rubik's Cube · 18 Cities · 6 Climates & 3D Drone Tours
+# 🇪🇸 Voxel Studio 8.0 — Live-Gravity 3×3×3 Spain Rubik's Cube · Touch Raycast & Native 9:16
 
-### Modular assembling fine pixel-art 3D dioramas & interactive Rubik's Cube (Pure Native WebGL2 · 0 Dependencies)
+### Modular assembling fine pixel-art 3D dioramas & living Rubik's Cube (Pure Native WebGL2 · 0 Dependencies)
 
-**18 Cities (162 animated tiles) · 3 Full Rubik's Cubes (zero repeated cities) · 6-Climate Simultaneous Cube (Day/Night/Snow) · Daily Spain Cube Challenge · Ronda, Salamanca, Málaga & Mérida · 0 libraries**
+**18 Cities (162 animated tiles) · Live Local-Gravity Traffic & Ships on all 6 Cube Faces · Direct 3D Raycast Touch/Mouse Drag Twisting · Native 9:16 Portrait (`540×960 ×2 = 1080×1920`) · 6 Climates · Daily Cube · 0 libraries**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-16a34a?style=for-the-badge)](https://itsfinidi.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
-[![WebGL2](https://img.shields.io/badge/Engine-Pure%20WebGL2%20v7%20Rubik%20+%206%20Climates%20+%20Drone-8b5cf6?style=flat-square)](#engine-architecture-v70)
+[![WebGL2](https://img.shields.io/badge/Engine-Pure%20WebGL2%20v8%20Live%20Gravity%20+%203D%20Raycast%20+%209:16-8b5cf6?style=flat-square)](#engine-architecture-v80)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e?style=flat-square)](#quick-start)
 [![Modular Cities](https://img.shields.io/badge/Cities-18%20Cities%20·%20162%20Tiles%20·%203%20Cubes-f97316?style=flat-square)](#modular-cities-18--3×3--162-tiles)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 7.0 — Playable 3×3×3 Spain Rubik's Cube floating on minimalist studio backdrop](assets/rubik-espana-hero.png)
+![Voxel Studio 8.0 — Live-Gravity 3×3×3 Spain Rubik's Cube with boats, traffic, and fountains running sideways on all 6 faces](assets/rubik-espana-hero.png)
 
-![Voxel Studio 7.0 — 6-Climate Rubik's Cube: sunny Ronda, glowing nighttime Madrid, and winter snowy Segovia twisted together](assets/rubik-6-climas.png)
+![Voxel Studio 8.0 — 6-Climate Rubik's Cube with night headlights, sunny Ronda, and winter snow twisted together](assets/rubik-6-climas.png)
+
+<p align="center">
+  <img src="assets/rubik-vertical-9x16.png" width="44%" alt="Voxel Studio 8.0 — Native 1080×1920 portrait render with zero blurry bars" />
+  <img src="assets/rubik-climas-9x16.png" width="44%" alt="Voxel Studio 8.0 — Native 1080×1920 6-Climate Rubik Cube" />
+</p>
 
 ![Voxel Studio 7.0 — 4 Brand-New Cities in native 1920×1080: Ronda, Salamanca, Málaga and Mérida](assets/nuevas-4-ciudades-v7.png)
 
@@ -33,6 +38,14 @@
 *Native `1920×1080` captures exported directly from the engine (`📷`) — zero external sprites or libraries.*
 
 </div>
+
+---
+
+## ✨ What's New in v8.0 — Live 6-Face Gravity, Direct Touch Twist & Native 9:16
+
+- **Live Local-Gravity Actors on All 6 Cube Faces:** cars, ferries, sailboats, surfers, spinning windmills, Ronda's waterfall, fountains, and the Mount Teide cable car animate in real time glued to each face's own gravity (including glowing night headlights in `6 Climates` mode) — even mid-turn!
+- **Direct 3D Raycast Touch/Mouse Drag Twisting:** grab any tile on the Rubik's Cube and drag in any direction to physically twist that exact row or column; drag outside the cube to orbit 360°.
+- **Native `9:16` Vertical Mobile Mode (`📱 9:16` or `?aspect=9x16`):** true native integer WebGL2 rendering at `540×960 ×2 = 1080×1920` (or `360×640 ×3` in Retro) with automatic portrait framing and full-screen vertical WebM/PNG export — zero blurred bars.
 
 ---
 
@@ -57,7 +70,7 @@
 
 ---
 
-## 🚀 Engine Architecture (v7.0)
+## 🚀 Engine Architecture (v8.0)
 
 - **100% custom native WebGL2 renderer (`src/webgl-voxel.js` + `src/rubik.js`, zero libraries):** integer fine pixel art (`960×540 ×2 = 1920×1080`, `GL_NEAREST`), per-tile `mat4` transforms + local-space procedural materials & winter snow + per-tile atmosphere overrides (`uTileMood`), `2048×2048` shadow map, 3-buffer MRT post-pass (15 architectural materials + 5 live GLSL retro palette shaders + minimalist Studio backdrop), planar 3D water reflections, live lightning storms, 64 distance-prioritized 3D point lights, 18-city Spain Map (`src/spain-map.js`), and procedural Web Audio (`src/audio.js`).
 

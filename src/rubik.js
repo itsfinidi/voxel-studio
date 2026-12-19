@@ -545,9 +545,118 @@ export class RubikCubeController {
   }
 
   /**
-   * Genera todos los staticDraws (26 cubies metálicos + núcleo + 54 dioramas arquitectónicos) con sus mat4.
+   * Intersección rayo-caja contra la envolvente del Cubo Rubik 3×3×3.
+   * Devuelve { hitP, hitN, cubiePos: [ix, iy, iz] } si toca una cara, o null si cae fuera (para orbitar cámara).
    */
-  buildStaticDraws(time = 0) {
+  pickCubeFace(rayOrigin, rayDir, time = 0) {
+    const bobZ = Math.sin(time * 1.45) * 0.35;
+    const half = RUBIK_PITCH * 1.5 + 0.35;
+    const minB = [-half, -half, -half + bobZ];
+    const maxB = [ half,  half,  half + bobZ];
+
+    let tNear = -Infinity;
+    let tFar = Infinity;
+    let hitAxis = -1;
+    let hitSign = 0;
+
+    for (let i = 0; i < 3; i++) {
+      const o = rayOrigin[i];
+      const d = rayDir[i];
+      if (Math.abs(d) < 1e-6) {
+        if (o < minB[i] || o > maxB[i]) return null;
+      } else {
+        let t1 = (minB[i] - o) / d;
+        let t2 = (maxB[i] - o) / d;
+        let s1 = -1;
+        if (t1 > t2) {
+          const tmp = t1; t1 = t2; t2 = tmp;
+          s1 = 1;
+        }
+        if (t1 > tNear) {
+          tNear = t1;
+          hitAxis = i;
+          hitSign = s1;
+        }
+        if (t2 < tFar) tFar = t2;
+        if (tNear > tFar || tFar < 0) return null;
+      }
+    }
+    if (hitAxis < 0 || tNear < 0) return null;
+
+    const hitP = [
+      rayOrigin[0] + rayDir[0] * tNear,
+      rayOrigin[1] + rayDir[1] * tNear,
+      rayOrigin[2] + rayDir[2] * tNear,
+    ];
+    const hitN = [0, 0, 0];
+    hitN[hitAxis] = hitSign;
+
+    const clampI = v => Math.max(-1, Math.min(1, Math.round(v)));
+    const cubiePos = [
+      hitAxis === 0 ? hitSign : clampI(hitP[0] / RUBIK_PITCH),
+      hitAxis === 1 ? hitSign : clampI(hitP[1] / RUBIK_PITCH),
+      hitAxis === 2 ? hitSign : clampI((hitP[2] - bobZ) / RUBIK_PITCH),
+    ];
+    return { hitP, hitN, cubiePos };
+  }
+
+  /**
+   * Traduce un arrastre 2D en pantalla sobre una cara tocada del cubo al giro exacto { axis, layer, dir } por regla de la mano derecha!
+   */
+  resolveDragMove(pick, screenDx, screenDy) {
+    if (!pick) return null;
+    const { hitP, hitN, cubiePos } = pick;
+    const aspect = this.engine.w / Math.max(1, this.engine.h);
+    // Vector de arrastre en coordenadas cuadradas proporcionales (Y pantalla invertida respecto a NDC)
+    const dragLen = Math.hypot(screenDx, screenDy);
+    if (dragLen < 1) return null;
+    const dnx = screenDx / dragLen;
+    const dny = -screenDy / dragLen;
+
+    // Los dos ejes tangentes del cubo perpendiculares a la normal hitN
+    const tangents = [];
+    if (hitN[0] === 0) tangents.push([1, 0, 0]);
+    if (hitN[1] === 0) tangents.push([0, 1, 0]);
+    if (hitN[2] === 0) tangents.push([0, 0, 1]);
+
+    const p0 = this.engine.projectToNDC(hitP);
+    let bestT = null;
+    let bestScore = 0;
+    let bestSign = 1;
+
+    for (const T of tangents) {
+      const p1 = this.engine.projectToNDC([hitP[0] + T[0] * 4.0, hitP[1] + T[1] * 4.0, hitP[2] + T[2] * 4.0]);
+      // Escalar X por aspect para que el producto escalar coincida exactamente con píxeles reales de pantalla
+      const sx = (p1[0] - p0[0]) * aspect;
+      const sy = (p1[1] - p0[1]);
+      const sl = Math.hypot(sx, sy);
+      if (sl < 1e-5) continue;
+      const dot = (dnx * sx + dny * sy) / sl;
+      if (Math.abs(dot) > bestScore) {
+        bestScore = Math.abs(dot);
+        bestT = T;
+        bestSign = dot >= 0 ? 1 : -1;
+      }
+    }
+    if (!bestT || bestScore < 0.25) return null;
+
+    const pull = [bestT[0] * bestSign, bestT[1] * bestSign, bestT[2] * bestSign];
+    // Regla de la mano derecha: rotVec = hitN × pull
+    const rx = hitN[1] * pull[2] - hitN[2] * pull[1];
+    const ry = hitN[2] * pull[0] - hitN[0] * pull[2];
+    const rz = hitN[0] * pull[1] - hitN[1] * pull[0];
+
+    if (Math.abs(rx) > 0.5) return { axis: 'x', layer: cubiePos[0], dir: rx > 0 ? 1 : -1 };
+    if (Math.abs(ry) > 0.5) return { axis: 'y', layer: cubiePos[1], dir: ry > 0 ? 1 : -1 };
+    if (Math.abs(rz) > 0.5) return { axis: 'z', layer: cubiePos[2], dir: rz > 0 ? 1 : -1 };
+    return null;
+  }
+
+  /**
+   * Genera todos los staticDraws (26 cubies metálicos + núcleo + 54 dioramas arquitectónicos)
+   * y anima en vivo con gravedad local los actores dinámicos (coches, barcos, teleférico, cascadas, molinos) en las 6 caras!
+   */
+  buildStaticDraws(time = 0, dynBuilder = null, boost = 0, env = null) {
     const draws = [];
     // Flotación levísima del cubo en el espacio de estudio
     const bobZ = Math.sin(time * 1.45) * 0.35;
@@ -600,7 +709,7 @@ export class RubikCubeController {
         visible: true,
       });
 
-      // 2. Cada diorama 3D pegado a sus caras exteriores
+      // 2. Cada diorama 3D pegado a sus caras exteriores + vida animada con gravedad local!
       for (const st of c.stickers) {
         const wU = mat3Vec(rot, st.U);
         const wV = mat3Vec(rot, st.V);
@@ -608,15 +717,25 @@ export class RubikCubeController {
         const ox = cx + wN[0] * RUBIK_STICKER_DIST;
         const oy = cy + wN[1] * RUBIK_STICKER_DIST;
         const oz = cz + wN[2] * RUBIK_STICKER_DIST;
+        const model = makeMat4FromBasis(wU, wV, wN, [ox, oy, oz]);
         draws.push({
           mesh: st.tm.mesh,
-          model: makeMat4FromBasis(wU, wV, wN, [ox, oy, oz]),
+          model,
           mood: st.mood,
           visible: true,
         });
+        // Gravedad local viva en las 6 caras (coches, veleros, teleférico Teide, cascada Ronda, molinos, fuentes!)
+        if (dynBuilder && st.tm.def.anim) {
+          const stEnv = (st.mood && st.mood[0] >= 0 && env)
+            ? { ...env, nightFactor: st.mood[0] }
+            : (env || { weather: 'clear', nightFactor: 0, fireworks: false });
+          dynBuilder.setTransform(model);
+          st.tm.def.anim(dynBuilder, 0, 0, 0, time, boost, stEnv);
+        }
       }
     }
 
+    if (dynBuilder) dynBuilder.setTransform(null);
     return draws;
   }
 }
