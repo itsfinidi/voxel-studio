@@ -48,17 +48,19 @@ const BALEARES = [
 const RIVERS = [
   [[-4.1, 43.0], [-2.5, 42.45], [-0.88, 41.65], [0.55, 40.78]], // Ebro
   [[-1.8, 40.4], [-3.2, 40.05], [-4.02, 39.86], [-6.9, 39.68]], // Tajo
+  [[-1.85, 40.38], [-2.14, 40.07], [-1.35, 39.25], [-0.25, 39.18]], // Júcar (Cuenca!)
   [[-3.0, 39.1], [-4.8, 39.02], [-6.34, 38.92], [-7.25, 38.75]], // Guadiana (Mérida!)
   [[-2.9, 37.9], [-4.75, 37.88], [-5.99, 37.39], [-6.35, 36.8]], // Guadalquivir
   [[-2.6, 41.9], [-4.7, 41.65], [-6.5, 41.25]],                 // Duero
 ];
 
-// Orden escénico del tour en la intro del vídeo (termina destacando las 4 novedades v7.0!)
+// Orden escénico del tour en la intro del vídeo (24 ciudades completas = 4 Cubos Rubik!)
 const REVEAL_ORDER = [
   'madrid', 'barcelona', 'sevilla', 'bilbao', 'valencia',
   'granada', 'sansebastian', 'toledo', 'santiago', 'zaragoza',
   'segovia', 'cordoba', 'palma', 'tenerife',
   'ronda', 'salamanca', 'malaga', 'merida',
+  'cuenca', 'cadiz', 'oviedo', 'alicante', 'leon', 'caceres',
 ];
 
 function projectLonLat(lon, lat, mapRect) {
@@ -377,8 +379,8 @@ export function renderSpainMap(ctx, w, h, opts = {}) {
     ctx.fillText(label, lx + bw * 0.5, ly + bh * 0.5 + 0.5 * s);
   }
 
-  // 8. Encabezado superior estilo atlas Voxel Studio v7.0
-  const titleText = 'MAPA DE ESPAÑA · 18 CIUDADES · 162 PIEZAS · 3 CUBOS RUBIK';
+  // 8. Encabezado superior estilo atlas Voxel Studio v10.0
+  const titleText = 'MAPA DE ESPAÑA · 24 CIUDADES · 216 PIEZAS · 4 CUBOS RUBIK';
   ctx.font = `800 ${Math.round(15 * s)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
   const titleW = Math.ceil(ctx.measureText(titleText).width) + Math.round(44 * s);
   const titleH = Math.round(32 * s);

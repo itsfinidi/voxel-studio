@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 8.0 · Cubo de Rubik 3×3×3 Vivo · 18 Ciudades · 9:16 Nativo</title>
+<title>Voxel Studio 10.0 · Maqueta Ultra HD · 24 Ciudades (4 Cubos) · Subsuelo · Paseo · STL/GLB</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141c'/><rect x='3' y='3' width='10' height='10' fill='%23e8be58'/></svg>">
 <style>
   :root {
@@ -180,6 +180,9 @@
     display: block;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
+  }
+  .cell canvas.smooth {
+    image-rendering: auto;
   }
   .cell-badge {
     position: absolute;
@@ -387,18 +390,39 @@
     font-weight: 700;
   }
   #map-actions .btn:hover { background: #e8be58; color: #12141c; }
+
+  #split-badges {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #split-badges.hidden { display: none; }
+  #split-handle {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    background: #e8be58;
+    color: #12141c;
+    border: 2px solid #fff4c8;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v8.0</span>
-      <small>18 Ciudades · Cubo Vivo · Táctil 3D · 9:16</small>
+      VOXEL STUDIO <span class="ver">v10</span>
+      <small>24 Ciudades · 4 Cubos · Ultra HD · Subsuelo · 3D STL/GLB</small>
     </div>
     <div class="groups">
-      <div class="grp" title="Cubo de Rubik 3×3×3, Mapa de España, 18 ciudades y modos">
+      <div class="grp" title="Cubo de Rubik 3×3×3, Mapa de España, 24 ciudades y modos">
         <button class="btn rubik-btn" data-view="rubik" title="Cubo de Rubik 3×3×3 jugable con ciudades de España (tecla C)">🧊 Cubo</button>
-        <button class="btn mix-btn" id="btn-map" title="Abrir Mapa Interactivo de España (18 ciudades: Península, Baleares y Canarias)">🗺️ Mapa</button>
+        <button class="btn mix-btn" id="btn-map" title="Abrir Mapa Interactivo de España (24 ciudades · 4 Cubos completos)">🗺️ Mapa</button>
         <select id="city-select" aria-label="Elegir ciudad de España"></select>
         <button class="btn mix-btn" data-view="mix" title="Mezcla tu España (3×3 o Mega 4×4)">MIX</button>
         <button class="btn" data-view="reel" title="Reel cinematográfico v7.0 (30 s)">Reel</button>
@@ -450,26 +474,35 @@
         <button class="btn" data-weather="snow">Nieve</button>
       </div>
 
-      <div class="grp" title="Cámara, Dron 3D, Tour guiado, audio, fuegos artificiales y exportación 1080p">
+      <div class="grp" title="Cámara, Dron 3D, Paseo 1.ª persona, Subsuelo X-Ray, Split Ultra/Pixel y exportación 3D">
         <button class="btn drone-btn" id="btn-drone" title="Alternar Modo Dron (perspectiva 3D real · tecla D)">Dron</button>
         <button class="btn drone-btn" id="btn-drone-tour" title="Vuelo Guiado en Dron entre monumentos (tecla T)">▶ Tour</button>
+        <button class="btn drone-btn" id="btn-walk" title="Modo Paseo a Pie de Calle en 1.ª persona (W/A/S/D + ratón · tecla P)">🚶 Paseo</button>
+        <button class="btn mix-btn" id="btn-xray" title="Modo Subsuelo / Corte Geológico 3D (Metro vivo, magma del Teide y galerías · tecla X)">🚇 Subsuelo</button>
         <button class="btn" id="btn-rot-l" title="Rotar -45°">⟲</button>
         <button class="btn" id="btn-rot-r" title="Rotar +45°">⟳</button>
         <button class="btn" id="btn-orbit" title="Órbita automática">↻</button>
         <button class="btn" id="btn-fireworks" title="Fuegos artificiales 3D">🎆</button>
         <button class="btn" id="btn-audio" title="Activar/silenciar audio procedural en vivo">🔇</button>
-        <button class="btn" id="btn-res" title="Alternar densidad fina (960×540) / Retro (640×360)">HD</button>
+        <button class="btn" id="btn-res" title="Calidad de render: Ultra (1920×1080 Maqueta suave + SSAO + FXAA) · Pixel (960×540) · Retro (640×360)">Ultra</button>
+        <button class="btn" id="btn-split" title="Comparador en vivo con cortina deslizable: Pixel Retro vs Ultra HD (tecla V)">⚖️ Split</button>
+        <button class="btn" id="btn-tilt" title="Efecto lente Tilt-Shift (desenfoque maqueta miniatura en modo Ultra)">Tilt</button>
         <button class="btn" id="btn-aspect" title="Alternar formato panorámico 16:9 / vertical móvil nativo 9:16 (1080×1920)">16:9</button>
         <button class="btn" id="btn-action" title="Activar olas, fuentes y campanadas">⚡</button>
         <button class="btn" id="btn-png" title="Exportar postal PNG nativa 1920×1080">📷</button>
+        <button class="btn" id="btn-stl" title="Exportar modelo 3D binario .STL para impresión 3D">STL</button>
+        <button class="btn" id="btn-glb" title="Exportar modelo 3D .GLB (glTF 2.0 con colores) para Blender">GLB</button>
         <button class="btn" id="btn-rec" title="Grabar vídeo WebM 1920×1080 a 60 fps">🎥</button>
-        <a class="btn" id="btn-clean" href="?clean=1&demo=1&view=city&res=hd" title="Modo limpio sin barra">⛶</a>
+        <a class="btn" id="btn-clean" href="?clean=1&demo=1&view=city&res=ultra" title="Modo limpio sin barra">⛶</a>
       </div>
     </div>
   </header>
 
   <main id="stage">
-    <section id="grid" class="layout-single" aria-label="Voxel Studio 7.0 — Cubo de Rubik &amp; 18 Ciudades de España"></section>
+    <section id="grid" class="layout-single" aria-label="Voxel Studio 10.0 — 24 Ciudades · 4 Cubos · Maqueta Ultra HD"></section>
+    <div id="split-badges" class="hidden" aria-hidden="true">
+      <div id="split-handle">◀ PIXEL | ULTRA ▶</div>
+    </div>
     <div id="map-overlay" class="hidden" aria-label="Mapa Interactivo de España">
       <div id="map-frame">
         <canvas id="map-canvas" width="960" height="540"></canvas>
@@ -508,7 +541,8 @@
         <button class="btn" id="btn-rubik-loop" title="Grabar Loop perfecto de 6 s en WebM 1080p">🔁 6s</button>
       </div>
       <div class="mix-row">
-        <button class="btn" data-rubik-preset="nuevas">v7 Nuevas</button>
+        <button class="btn" data-rubik-preset="nuevas">Cubo 4 ★</button>
+        <button class="btn" data-rubik-preset="cubo3">Cubo 3</button>
         <button class="btn" data-rubik-preset="climas">6 Climas</button>
         <button class="btn" data-rubik-preset="clasicos">Clásicos</button>
         <button class="btn" data-rubik-preset="historia">Historia</button>

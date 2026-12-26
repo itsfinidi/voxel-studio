@@ -24,12 +24,19 @@ export const RUBIK_FACES = [
   { id: 'D', label: 'Abajo',     N: [ 0,  0, -1], U: [ 1,  0,  0], V: [ 0, -1,  0], axis: 'z', layer: -1 },
 ];
 
-// 6 Presets curados: 3 Cubos completos cubriendo las 18 ciudades + 6 Colores + 6 Climas + Reto Diario
+// 7 Presets curados: 4 Cubos completos cubriendo las 24 ciudades sin repetir + 6 Climas + 6 Biomas + Reto Diario!
 export const RUBIK_PRESETS = {
   nuevas: {
     id: 'nuevas',
-    name: 'Cubo v7 · Nuevas & Islas',
-    short: 'v7 Nuevas',
+    name: 'Cubo 4 · v10 Nuevas (24 Ciudades)',
+    short: 'Cubo 4 ★',
+    faces: ['cuenca', 'cadiz', 'oviedo', 'alicante', 'leon', 'caceres'],
+    moods: null,
+  },
+  cubo3: {
+    id: 'cubo3',
+    name: 'Cubo 3 · Sur, Plata & Islas',
+    short: 'Cubo 3',
     faces: ['ronda', 'salamanca', 'malaga', 'merida', 'palma', 'tenerife'],
     moods: null,
   },
@@ -51,15 +58,15 @@ export const RUBIK_PRESETS = {
     id: 'climas',
     name: 'Cubo 6 Climas · Día/Noche/Nieve',
     short: '6 Climas',
-    faces: ['ronda', 'madrid', 'segovia', 'salamanca', 'malaga', 'merida'],
+    faces: ['cuenca', 'cadiz', 'segovia', 'ronda', 'madrid', 'tenerife'],
     // [nightOverride, snowOverride, warmShift] por cara (viaja con cada tile al girar capas!)
     moods: [
-      [0.00, 0.0,  0.10], // U: Ronda — Sol brillante
-      [0.98, 0.0,  0.00], // R: Madrid — Noche de Verbena con farolas y neones!
+      [0.00, 0.0,  0.14], // U: Cuenca — Sol sobre la Hoz del Huécar
+      [0.24, 0.0,  0.65], // R: Cádiz — Atardecer dorado sobre La Caleta y la Catedral
       [0.08, 1.0, -0.45], // F: Segovia — Invierno nevado!
-      [0.36, 0.0,  0.85], // L: Salamanca — Hora dorada intensa
-      [0.00, 0.0,  0.18], // B: Málaga — Costa del Sol
-      [0.92, 0.0,  0.10], // D: Mérida — Noche Romana iluminada
+      [0.00, 0.0,  0.18], // L: Ronda — Sol brillante sobre el Tajo
+      [0.98, 0.0,  0.00], // B: Madrid — Noche de Verbena con farolas y neones!
+      [0.92, 0.0,  0.10], // D: Tenerife — Noche Atlántica iluminada
     ],
   },
   colores: {
@@ -111,13 +118,13 @@ export const RUBIK_PRESETS = {
     id: 'diario',
     name: 'Reto Diario · Daily Spain Cube',
     short: 'Reto Diario',
-    faces: ['ronda', 'salamanca', 'malaga', 'merida', 'madrid', 'barcelona'],
+    faces: ['cuenca', 'cadiz', 'ronda', 'salamanca', 'madrid', 'barcelona'],
     moods: null,
     isDaily: true,
   },
 };
 
-export const RUBIK_PRESET_ORDER = ['nuevas', 'climas', 'clasicos', 'historia', 'colores', 'diario'];
+export const RUBIK_PRESET_ORDER = ['nuevas', 'cubo3', 'climas', 'clasicos', 'historia', 'colores', 'diario'];
 
 // Mapeo rápido de notación estándar Rubik (U, D, R, L, F, B y primas ')
 export const RUBIK_MOVES = {

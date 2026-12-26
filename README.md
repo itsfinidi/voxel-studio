@@ -1,39 +1,41 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 8.0 — Cubo de Rubik 3×3×3 Vivo · 18 Ciudades · Arrastre Táctil 3D & 9:16 Nativo
+# 🇪🇸 Voxel Studio 10.0 — Maqueta Ultra HD · 24 Ciudades (4 Cubos) · Subsuelo · Paseo 1.ª Persona · STL/GLB
 
-### Dioramas modulares ensamblables y Cubo de Rubik 3D jugable con gravedad local viva (WebGL2 nativo · 0 dependencias)
+### Dioramas modulares y Cubo de Rubik 3×3×3 vivo con motor WebGL2 Maqueta Ultra HD 1080p, corte geológico de subsuelo, paseo a pie de calle y exportación 3D nativa (0 dependencias)
 
-**18 Ciudades (162 piezas animadas) · Gravedad local viva en las 6 caras del Cubo · Arrastra cualquier cara para girar capas (Raycasting 3D) · Formato móvil 9:16 nativo (`540×960 ×2 = 1080×1920`) · 6 Climas · Reto Diario · 0 librerías**
+**24 Ciudades (216 piezas = 4 Cubos completos) · Motor Maqueta Ultra HD 1080p sin pixelado + Comparador Split en vivo · Modo Subsuelo / X-Ray (Metro de Madrid vivo + magma del Teide) · Paseo 1.ª persona (`WASD`) · Exportación binaria `.STL` y `.GLB` · 9:16 nativo · 0 librerías**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://itsfinidi.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
-[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v8%20Gravedad%206%20Caras%20+%20Raycast%203D%20+%209:16-8b5cf6?style=flat-square)](#arquitectura-del-motor-v80)
+[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v10%20Ultra%20HD%20+%20Subsuelo%20+%20STL/GLB-8b5cf6?style=flat-square)](#arquitectura-del-motor-v100)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
-[![Modular Cities](https://img.shields.io/badge/Ciudades-18%20Ciudades%20·%20162%20Tiles%20·%203%20Cubos-f97316?style=flat-square)](#ciudades-modulares-disponibles-18--3×3--162-piezas)
+[![Modular Cities](https://img.shields.io/badge/Ciudades-24%20Ciudades%20·%20216%20Tiles%20·%204%20Cubos-f97316?style=flat-square)](#ciudades-modulares-disponibles-24--3×3--216-piezas)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 8.0 — Cubo de Rubik 3×3×3 vivo con gravedad local en las 6 caras (barcos, coches y fuentes en vertical!)](assets/rubik-espana-hero.png)
+![Voxel Studio 10.0 — Comparador en vivo Pixel Retro vs Maqueta Ultra HD 1080p sobre Cádiz](assets/split-ultra-vs-pixel.png)
 
-![Voxel Studio 8.0 — Cubo 6 Climas con tráfico nocturno y nieve en las 6 caras simultáneamente](assets/rubik-6-climas.png)
+![Voxel Studio 10.0 — Cubo de Rubik #4 Ultra HD con las 6 nuevas ciudades de España](assets/rubik-cubo4-v10.png)
+
+![Voxel Studio 10.0 — Modo Subsuelo / Corte Geológico 3D en Madrid con túneles y trenes de Metro en marcha](assets/madrid-subsuelo-xray.png)
+
+![Voxel Studio 10.0 — Modo Subsuelo / Corte Geológico 3D en Tenerife mostrando la cámara de magma bajo el Teide](assets/tenerife-subsuelo-magma.png)
+
+![Voxel Studio 10.0 — Modo Paseo a Pie de Calle en primera persona hacia la Catedral de León](assets/leon-paseo-calle.png)
+
+![Voxel Studio 10.0 — Dron 3D con lente Tilt-Shift en Cuenca (Casas Colgadas y Puente de San Pablo)](assets/cuenca-ultra-dron.png)
+
+![Voxel Studio 10.0 — Mapa Interactivo de España con 24 ciudades (Península, Baleares y Canarias) y 216 piezas](assets/mapa-espana-24.png)
 
 <p align="center">
-  <img src="assets/rubik-vertical-9x16.png" width="44%" alt="Voxel Studio 8.0 — Render vertical móvil nativo 1080×1920 sin bandas" />
-  <img src="assets/rubik-climas-9x16.png" width="44%" alt="Voxel Studio 8.0 — Cubo 6 Climas en vertical 1080×1920 nativo" />
+  <img src="assets/rubik-vertical-9x16.png" width="44%" alt="Voxel Studio — Render vertical móvil nativo 1080×1920 sin bandas" />
+  <img src="assets/rubik-climas-9x16.png" width="44%" alt="Voxel Studio — Cubo 6 Climas en vertical 1080×1920 nativo" />
 </p>
-
-![Voxel Studio 7.0 — 4 nuevas ciudades en resolución nativa 1920×1080: Ronda, Salamanca, Málaga y Mérida](assets/nuevas-4-ciudades-v7.png)
-
-![Voxel Studio 7.0 — Mapa Interactivo de España en Pixel Art con 18 ciudades (Península, Baleares y Canarias) y 162 piezas](assets/mapa-espana-18.png)
-
-![Voxel Studio 7.0 — Shader de Nieve en espacio local sobre las 6 caras del Cubo de Rubik](assets/rubik-nieve-invierno.png)
-
-![Voxel Studio 7.0 — Cubo de Rubik nocturno con luces 3D y fuegos artificiales](assets/rubik-noche-fuegos.png)
 
 *Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
@@ -41,46 +43,50 @@
 
 ---
 
-## ✨ Novedades en v8.0 — Cubo Vivo, Raycasting 3D Táctil y 9:16 Nativo
+## ✨ Novedades en v10.0 — Maqueta Ultra HD, Subsuelo, Paseo, STL/GLB y 24 Ciudades (4 Cubos)
 
-- **Gravedad local viva en las 6 caras del Cubo de Rubik:** coches, ferries, veleros, surfistas, molinos giratorios, fuentes, cascada del Tajo y el teleférico del Teide se animan en tiempo real pegados a cada cara del cubo (incluyendo faros nocturnos en el modo `6 Climas`), ¡incluso en mitad de un giro de 90°!
-- **Arrastre táctil 3D directo sobre el Cubo (Raycasting):** toca o haz clic sobre cualquier casilla y arrastra en la dirección deseada para girar físicamente esa fila o columna con el gesto; arrastra fuera del cubo para orbitar la cámara 360°.
-- **Modo Vertical Móvil Nativo `9:16` (`📱 9:16` o `?aspect=9x16`):** renderizado entero nativo `540×960 ×2 = 1080×1920` (o `360×640 ×3` en Retro) con encuadre vertical automático para móvil y grabación directa 1080×1920 sin bandas borrosas.
-
----
-
-## ✨ Novedades en v7.0 — Edición Cubo de Rubik (18 Ciudades · 162 Piezas · 3 Cubos)
-
-- **Cubo de Rubik 3×3×3 100 % jugable (`🧊 Cubo` o tecla `C`, `src/rubik.js`):**
-  - 26 cubies reales con matrices enteras exactas, ranuras metálicas biseladas, **micro-expansión elástica + rebote mecánico** al girar capas (evitando colisiones entre torres altas) y sonido táctil *clack* procedural en Web Audio.
-  - **6 temáticas / cubos curados:** `v7 Nuevas & Islas`, `6 Climas` (cada cara fija Día, Noche o Invierno Nieve y el clima viaja con cada tile al girar!), `Cubo 1 Clásicos`, `Cubo 2 Historia & Norte`, `6 Biomas` (por color dominante) y **`🧩 Reto Diario` (Daily Spain Cube)** con mezcla determinista por fecha, contador de movimientos/tiempo y resumen compartible para X.
-  - **Controles táctiles + Auto-Solve + Aterrizar en Dron (`🚁 Dron`) + Loop 6 s (`🔁 6s`):** mezcla y resuelve animado paso a paso, aterriza directamente desde la cara superior del cubo al Tour Dron 3D de esa ciudad o graba un bucle WebM 1080p perfecto de 6 segundos.
-- **4 nuevas ciudades (completando 18 ciudades = 3 Cubos de Rubik exactos sin repetir ciudad):**
-  - **Ronda (`RON` · Andalucía):** Puente Nuevo de triple nivel sobre el desfiladero del Tajo con cascada viva, Casas Colgadas en cal blanca, Real Maestranza circular, Alameda del Tajo, Palacio de Mondragón, Santa María la Mayor, Puente Viejo & Arco de Felipe V, Baños Árabes y Serranía & Almocábar.
-  - **Salamanca (`SAL` · Castilla y León):** Plaza Mayor barroca en arenisca dorada de Villamayor, Catedral Nueva & Vieja (Torre del Gallo), Casa de las Conchas & Clerecía, Universidad con *easter egg* de la rana, Puente Romano sobre el Tormes, **Casa Lis** con vidrieras Art Nouveau (`MAT_STAINED_GLASS`), Huerto de Calixto y Melibea, San Esteban y Torre del Clavero.
-  - **Málaga (`MLG` · Costa del Sol):** Alcazaba & Teatro Romano, Castillo de Gibralfaro, Catedral «La Manquita», Muelle Uno con **El Cubo multicolor del Centre Pompidou** (un cubo dentro del Cubo!), La Farola & Playa de La Malagueta, Palmera de las Sorpresas & Puerto, Calle Larios con arcos de luces, Mercado de Atarazanas y Jardín de La Concepción.
-  - **Mérida (`MER` · Extremadura):** Teatro Romano con doble columnata corintia, Anfiteatro Romano, Templo de Diana, **Acueducto de los Milagros** de granito y ladrillo con cigüeñas en los nidos, Puente Romano sobre el Guadiana, Alcazaba Árabe, Puente Lusitania de Calatrava, Arco de Trajano y Museo Nacional de Arte Romano.
-- **Fondo Estudio Minimalista (`Estudio`), texturas y nieve en espacio local 3D:** nuevo fondo de estudio claro con sombra de contacto bajo el cubo flotante, iluminación 3 puntos en modo cubo y shader de nieve procedural que respeta las 6 orientaciones rotadas sin deslizarse.
+- **Motor Maqueta Ultra HD `1920×1080` (`Ultra` por defecto · cero pixelado):**
+  - Sombras suaves **4K (`4096×4096`) PCF 9-tap**, iluminación hemisférica cielo/suelo + **Fresnel y brillo especular** por material, oclusión ambiental **SSAO en 8 direcciones**, agua orgánica con reflejo planar suavizado, bloom cinematográfico, **FXAA**, lente opcional **Tilt-Shift** (`🔍 Maqueta`) y tone mapping **ACES Filmic**.
+  - Geometría arquitectónica refinada: arcos de 12 dovelas, cúpulas suaves, árboles multi-copa, ventanas con dintel+alféizar y vigas/cables diagonales (`beam`).
+  - Alternable en 1 clic con `Pixel` (`960×540`) y `Retro` (`640×360`).
+- **Comparador en vivo Split (`🌓 Split`):** deslizador interactivo en pantalla dividida que renderiza en dos pasadas reales **Pixel Retro** a la izquierda y **Maqueta Ultra HD** a la derecha en tiempo real.
+- **Modo Subsuelo / Corte Geológico 3D (`🚇 Subsuelo` o tecla `X`):** eleva la ciudad para revelar el estrato geológico y la vida subterránea: **túneles y trenes de Metro en marcha** en Madrid, Barcelona, Valencia, Sevilla y Bilbao; **cámara de magma incandescente y conducto volcánico** bajo el Teide en Tenerife; y galerías romanas, aljibes y criptas históricas en el resto de ciudades.
+- **Modo Paseo a Pie de Calle (`🚶 Paseo` o tecla `P`):** cámara en primera persona a ras de calle recorriendo los monumentos con movimiento `WASD`/flechas, giro con ratón y opción de piloto automático.
+- **Exportación 3D nativa binaria (`📦 .STL` y `🧊 .GLB`, `src/exporter3d.js`):** exporta cualquier ciudad 3×3 o un Cubo de Rubik 3×3×3 completo directamente desde el navegador (0 librerías) listo para **impresión 3D** (`.STL` en milímetros) o para **Blender / Unity / Three.js** (`.GLB` glTF 2.0 con normales y colores lineales por vértice).
+- **6 nuevas ciudades (alcanzando 24 ciudades · 216 piezas = 4 Cubos de Rubik completos sin repetir):**
+  - **Cuenca (`CUE` · Castilla-La Mancha):** Casas Colgadas sobre la Hoz del Huécar, Puente metálico de San Pablo, Catedral gótica, Plaza Mayor, Torre de Mangana, Ciudad Encantada, Parador de San Pablo, Hoz del Júcar y Ermita de las Angustias.
+  - **Cádiz (`CAD` · Andalucía):** Catedral con cúpula dorada junto al Campo del Sur, Playa de La Caleta y Balneario de La Palma, Castillo de San Sebastián, Castillo de Santa Catalina, Torre Tavira, Gran Teatro Falla, Puente de la Constitución de 1812 (atirantado), Puerta de Tierra y Parque Genovés.
+  - **Oviedo (`OVD` · Asturias):** Santa María del Naranco, San Miguel de Lillo, Catedral de San Salvador con aguja gótica, Plaza del Fontán, Teatro Campoamor, Campo de San Francisco, Palacio de Exposiciones de Calatrava, Foncalada y bulevar de la sidra en Gascona.
+  - **Alicante (`ALC` · Comunidad Valenciana):** Castillo de Santa Bárbara sobre el monte Benacantil, Explanada de España con mosaico ondulado, Playa del Postiguet, Barrio de Santa Cruz, Puerto Deportivo, Concatedral de San Nicolás, Mercado Central, Luceros y Tabarca.
+  - **León (`LEN` · Castilla y León):** Catedral gótica con vidrieras iluminadas (`MAT_STAINED_GLASS`), Casa Botines de Gaudí, Basílica de San Isidoro, Hostal de San Marcos, MUSAC de paneles multicolores, Barrio Húmedo, Plaza Mayor, Muralla Romana y Río Bernesga.
+  - **Cáceres (`CAC` · Extremadura):** Torre de Bujaco y Plaza Mayor, Arco de la Estrella, Concatedral de Santa María, Palacio de las Veletas y Aljibe almohade, Torre de los Pozos, Palacio de los Golfines, San Francisco Javier, Plaza de San Jorge y Muralla almohade con cigüeñas.
 
 ---
 
-## 🗺️ Ciudades modulares disponibles (18 × 3×3 · 162 piezas)
+## ✨ Funciones heredadas clave (v7.0 – v8.0)
 
-1. **Ronda (`RON`, v7.0)** · 2. **Salamanca (`SAL`, v7.0)** · 3. **Málaga (`MLG`, v7.0)** · 4. **Mérida (`MER`, v7.0)**
-5. **Segovia (`SEG`, v6.0)** · 6. **Córdoba (`COR`, v6.0)** · 7. **Palma de Mallorca (`PMI`, v6.0)** · 8. **Tenerife (`TFN`, v6.0)**
-9. **Zaragoza (`ZAZ`, v5.0)** · 10. **Santiago de Compostela (`SCQ`, v5.0)** · 11. **San Sebastián (`DON`, v4.0)** · 12. **Toledo (`TOL`, v4.0)**
-13. **Valencia (`VLC`, v3.0)** · 14. **Granada (`GRX`, v3.0)** · 15. **Sevilla (`SEV`, v2.2)** · 16. **Bilbao (`BIO`, v2.2)** · 17. **Barcelona (`BCN`, v2.1)** · 18. **Madrid (`MAD`, v2.0)**
+- **Cubo de Rubik 3×3×3 vivo (`🧊 Cubo` o `C`, `src/rubik.js`):** 26 cubies reales, gravedad local viva en las 6 caras (coches, barcos, fuentes, cascadas y teleférico funcionan incluso boca abajo o en mitad de un giro), arrastre táctil 3D directo (Raycasting), 4 Cubos temáticos + `6 Climas` + `🧩 Reto Diario` + `Auto-Solve`.
+- **Modo Vertical Móvil Nativo `9:16` (`📱 9:16` o `?aspect=9x16`):** render nativo `1080×1920` sin bandas borrosas, encuadre móvil automático y grabación directa.
+- **Climas, Paletas y Audio:** Día, Tarde, Noche con farolas y fuegos artificiales, Lluvia, Tormenta con relámpagos 3D, Nieve en espacio local 3D, 5 filtros retro GLSL y audio procedural Web Audio (`src/audio.js`).
+
+---
+
+## 🗺️ Ciudades modulares disponibles (24 × 3×3 · 216 piezas · 4 Cubos)
+
+1. **Cuenca (`CUE`, v10)** · 2. **Cádiz (`CAD`, v10)** · 3. **Oviedo (`OVD`, v10)** · 4. **Alicante (`ALC`, v10)** · 5. **León (`LEN`, v10)** · 6. **Cáceres (`CAC`, v10)**
+7. **Ronda (`RON`, v7)** · 8. **Salamanca (`SAL`, v7)** · 9. **Málaga (`MLG`, v7)** · 10. **Mérida (`MER`, v7)** · 11. **Segovia (`SEG`, v6)** · 12. **Córdoba (`COR`, v6)**
+13. **Palma de Mallorca (`PMI`, v6)** · 14. **Tenerife (`TFN`, v6)** · 15. **Zaragoza (`ZAZ`, v5)** · 16. **Santiago (`SCQ`, v5)** · 17. **San Sebastián (`DON`, v4)** · 18. **Toledo (`TOL`, v4)**
+19. **Valencia (`VLC`, v3)** · 20. **Granada (`GRX`, v3)** · 21. **Sevilla (`SEV`, v2.2)** · 22. **Bilbao (`BIO`, v2.2)** · 23. **Barcelona (`BCN`, v2.1)** · 24. **Madrid (`MAD`, v2.0)**
 
 *(Además, los **8 dioramas clásicos v1** siguen accesibles en `v1`.)*
 
 ---
 
-## 🚀 Arquitectura del motor v8.0
+## 🚀 Arquitectura del motor v10.0
 
-- **WebGL2 nativo 100 % propio (`src/webgl-voxel.js` + `src/rubik.js`, 0 dependencias):**
-  - Render entero `960×540` (`×2 = 1920×1080`, `HD`) o `640×360` (`×3`, `Retro`) con `GL_NEAREST`, *texel snapping* ortográfico y matrices `mat4` completas por tile para el Cubo de Rubik 3×3×3.
-  - Texturizado y acumulación de nieve en **espacio local por tile** + anulación de atmósfera por cara (`uTileMood`) para combinar Día, Noche e Invierno simultáneamente en un mismo cubo.
-  - Mapa de sombras `2048×2048`, pipeline MRT (15 materiales + 5 filtros retro GLSL: Game Boy, PICO-8, Endesga 32, CRT Ámbar, Postal 1920), reflejos planares en tablero plano, tormenta con relámpagos 3D, 64 luces puntuales priorizadas, mapa interactivo de 18 ciudades (`src/spain-map.js`), multi-touch móvil y audio procedural Web Audio (`src/audio.js`).
+- **WebGL2 nativo 100 % propio (`src/webgl-voxel.js`, `src/rubik.js`, `src/exporter3d.js`, 0 dependencias):**
+  - Doble perfil de renderizado: **Maqueta Ultra HD** (`1920×1080` / `1080×1920` suave con shadow map 4K PCF 9-tap, SSAO 8-dir, Fresnel/especular, bloom, FXAA, Tilt-Shift y ACES Filmic) + **Pixel Art fino** (`960×540 ×2` / `640×360 ×3` con `GL_NEAREST`) y **Split-Screen 2-pass** en tiempo real.
+  - Matrices `mat4` por tile, corte geológico X-Ray (`uCutaway`), cámara 1.ª persona (`eyePos`/`lookTarget`), gravedad local en 6 caras del Cubo, mapa interactivo de 24 ciudades (`src/spain-map.js`), exportador binario `.STL`/`.GLB` (`src/exporter3d.js`) y audio procedural Web Audio (`src/audio.js`).
 
 ---
 

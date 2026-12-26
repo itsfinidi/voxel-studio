@@ -4,9 +4,19 @@
  * - Cámara isométrica ortográfica + Modo Dron 3D + Cubo de Rubik 3×3×3 flotante con 6 temáticas y Reto Diario
  */
 
-import { VoxelMeshBuilder, WebGLVoxelEngine } from './webgl-voxel.js';
+import {
+  MAT_ACTOR,
+  MAT_BRICK,
+  MAT_EMISSIVE,
+  MAT_GLASS,
+  MAT_METAL,
+  MAT_STONE,
+  MAT_WATER,
+  VoxelMeshBuilder,
+  WebGLVoxelEngine,
+} from './webgl-voxel.js';
 import { CITY_LIST, CITY_MAP, MIX_PRESETS, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
-import { RUBIK_PRESETS, RubikCubeController } from './rubik.js';
+import { RUBIK_PITCH, RUBIK_PRESETS, RUBIK_STICKER_DIST, RubikCubeController } from './rubik.js';
 import { STYLES, RETRO_STYLE_IDS, sampleTimeOfDay } from './styles.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -24,7 +34,7 @@ const easeOutCubic = t => {
   return 1 - (1 - c) * (1 - c) * (1 - c);
 };
 
-export const REEL_DURATION = 30.0;
+export const REEL_DURATION = 20.0;
 export const MIX_REEL_DURATION = 24.0;
 
 const MIX_REEL_SWAPS = [
@@ -61,8 +71,237 @@ export class ModularCityWorld {
     this.camPitch = 0.60;
     this.lastCamera = { yaw: Math.PI * 0.25, pitch: 0.60, target: [0, 0, 1.35], orthoHalfH: 17.6, perspective: false };
 
+    // Estado de Modo Subsuelo / Corte Geológico (X-Ray) y Paseo a Pie de Calle (1.ª persona)
+    this.xrayActive = false;
+    this.xrayProgress = 0.0;
+    this.walkActive = false;
+    this.walkPos = [-9.5, -9.5, 1.25];
+    this.walkYaw = 0.72;
+    this.walkPitch = 0.14;
+
     this.rubik = new RubikCubeController(this.engine, key => this._resolveTileMesh(key));
-    this.loadCity('ronda');
+    this.loadCity('cuenca');
+  }
+
+  resetWalkPosition(cityId = this.city?.id) {
+    const spawns = {
+      cuenca:   { pos: [1.25, -4.4, 5.45], yaw: 0.0,   pitch: 0.06 },
+      cadiz:    { pos: [-5.5,  5.5, 1.55], yaw: 2.35,  pitch: 0.16 },
+      leon:     { pos: [-7.2,  0.0, 1.25], yaw: 1.57,  pitch: 0.22 },
+      oviedo:   { pos: [-6.8,  0.0, 1.25], yaw: 1.57,  pitch: 0.20 },
+      alicante: { pos: [-9.5,  8.5, 1.25], yaw: 0.78,  pitch: 0.22 },
+      caceres:  { pos: [ 0.0,  2.8, 1.25], yaw: 3.14,  pitch: 0.20 },
+      madrid:   { pos: [ 0.0, -7.8, 1.25], yaw: 0.0,   pitch: 0.16 },
+      ronda:    { pos: [ 0.0, -4.5, 6.45], yaw: 0.0,   pitch: 0.04 },
+    };
+    const s = spawns[cityId] || { pos: [-7.5, -7.5, 1.25], yaw: 0.78, pitch: 0.16 };
+    this.walkPos = s.pos.slice();
+    this.walkYaw = s.yaw;
+    this.walkPitch = s.pitch;
+  }
+
+  moveWalk(fwd, strafe, dt, isMega4 = false) {
+    const speed = 7.5 * dt;
+    const fx = Math.sin(this.walkYaw);
+    const fy = Math.cos(this.walkYaw);
+    const rx = Math.cos(this.walkYaw);
+    const ry = -Math.sin(this.walkYaw);
+    const lim = isMega4 ? 22.5 : 16.8;
+    this.walkPos[0] = clamp(this.walkPos[0] + (fx * fwd + rx * strafe) * speed, -lim, lim);
+    this.walkPos[1] = clamp(this.walkPos[1] + (fy * fwd + ry * strafe) * speed, -lim, lim);
+  }
+
+  /**
+   * Construye el bloque 3D subterráneo del Modo "Subsuelo / Corte Geológico" (X-Ray):
+   * - Ciudades con Metro (Madrid, Barcelona, Bilbao, Valencia, Sevilla, Málaga): túneles iluminados, estación central y trenes vivos!
+   * - Tenerife: cámara magmática volcánica palpitante y chimenea de lava bajo el Teide!
+   * - Resto de ciudades históricas: estratos calizos, galerías romanas/árabes abovedadas y acuífero turquesa subterráneo!
+   */
+  _buildUndergroundDiorama(dyn, cityId, isMega4, time, liftZ) {
+    const half = isMega4 ? 23.6 : 17.6;
+    const zBot = -4.2;
+    const zTop = -0.35;
+    const g = dyn.nextGroup();
+
+    const isVolcanic = cityId === 'tenerife';
+    const isMetro = ['madrid', 'barcelona', 'bilbao', 'valencia', 'sevilla', 'malaga'].includes(cityId);
+
+    // 1. Estratos geológicos exteriores (roca madre + marga + caliza)
+    const cDeep = isVolcanic ? [42, 34, 38] : [68, 56, 48];
+    const cMid  = isVolcanic ? [66, 44, 40] : [108, 86, 68];
+    const cTop  = isVolcanic ? [92, 62, 50] : [136, 114, 88];
+    dyn.box(-half, -half, zBot, half, half, zBot + 1.15, cDeep, { mat: MAT_STONE, group: g });
+    dyn.box(-half, -half, zBot + 1.15, half, half, zBot + 2.35, cMid, { mat: MAT_STONE, group: g });
+    // Repisa perimetral abierta para dejar ver el interior excavado desde arriba!
+    const rim = 1.65;
+    dyn.box(-half, -half, zBot + 2.35, half, -half + rim, zTop, cTop, { mat: MAT_STONE, group: g });
+    dyn.box(-half,  half - rim, zBot + 2.35, half, half, zTop, cTop, { mat: MAT_STONE, group: g });
+    dyn.box(-half, -half + rim, zBot + 2.35, -half + rim, half - rim, zTop, cTop, { mat: MAT_STONE, group: g });
+    dyn.box( half - rim, -half + rim, zBot + 2.35, half, half - rim, zTop, cTop, { mat: MAT_STONE, group: g });
+
+    // 4 pilares de cristal luminoso conectando el subsuelo con la ciudad elevada
+    if (liftZ > 0.25) {
+      for (const [px, py] of [[-half + 1.2, -half + 1.2], [half - 1.2, -half + 1.2], [-half + 1.2, half - 1.2], [half - 1.2, half - 1.2]]) {
+        dyn.box(px - 0.16, py - 0.16, zTop, px + 0.16, py + 0.16, liftZ - 1.12, [132, 214, 255], {
+          mat: MAT_EMISSIVE, param: 0.42, group: g,
+        });
+      }
+    }
+
+    if (isVolcanic) {
+      // CÁMARA MAGMÁTICA DEL TEIDE + CHIMENEA DE LAVA PULSANTE!
+      const pulse = 0.72 + 0.28 * Math.sin(time * 2.6);
+      dyn.box(-half + rim, -half + rim, zBot + 2.35, half - rim, half - rim, zBot + 2.55, [48, 36, 36], { mat: MAT_STONE, group: g });
+      dyn.cylinder(0, 0, zBot + 2.45, zTop - 0.25, 8.2, 6.2, 16, [255, 96, 28], { mat: MAT_EMISSIVE, param: pulse, group: g });
+      dyn.cylinder(0, 0, zTop - 0.3, liftZ - 0.8, 2.2, 1.2, 12, [255, 138, 42], { mat: MAT_EMISSIVE, param: pulse * 0.9, group: g });
+      // Ríos de magma radiando por el subsuelo volcánico
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI * 0.5 + 0.4;
+        dyn.beam([0, 0, zBot + 2.65], [Math.cos(a) * (half - 2.2), Math.sin(a) * (half - 2.2), zBot + 2.65], 0.65, [255, 118, 34], { mat: MAT_EMISSIVE, param: pulse, group: g });
+      }
+      dyn.addLight(0, 0, zTop + 1.2, 22.0, [255, 112, 42], 1.85);
+      return;
+    }
+
+    if (isMetro) {
+      // RED DE METRO SUBTERRÁNEO EN CRUZ + ESTACIÓN CENTRAL + TRENES ANIMADOS!
+      const floorZ = zBot + 2.36;
+      dyn.box(-half + rim, -half + rim, floorZ - 0.1, half - rim, half - rim, floorZ, [52, 58, 70], { mat: MAT_STONE, group: g });
+      // Dos grandes túneles iluminados (Línea X roja + Línea Y azul)
+      dyn.box(-half + rim, -2.0, floorZ, half - rim, 2.0, floorZ + 0.16, [74, 80, 92], { mat: MAT_METAL, group: g });
+      dyn.box(-2.0, -half + rim, floorZ, 2.0, half - rim, floorZ + 0.16, [74, 80, 92], { mat: MAT_METAL, group: g });
+      // Raíles metálicos y andenes con franjas luminosas de seguridad
+      for (const sgn of [-1, 1]) {
+        dyn.box(-half + rim, sgn * 1.4, floorZ + 0.16, half - rim, sgn * 1.4 + sgn * 0.6, floorZ + 0.52, [218, 214, 202], { mat: MAT_STONE, group: g });
+        dyn.box(-half + rim, sgn * 1.38, floorZ + 0.50, half - rim, sgn * 1.44, floorZ + 0.56, [255, 214, 72], { mat: MAT_EMISSIVE, param: 0.75, group: g });
+        dyn.box(sgn * 1.4, -half + rim, floorZ + 0.16, sgn * 1.4 + sgn * 0.6, half - rim, floorZ + 0.52, [218, 214, 202], { mat: MAT_STONE, group: g });
+        dyn.box(sgn * 1.38, -half + rim, floorZ + 0.50, sgn * 1.44, half - rim, floorZ + 0.56, [92, 198, 255], { mat: MAT_EMISSIVE, param: 0.75, group: g });
+      }
+      // Costillas abovedadas del túnel del metro
+      for (let p = -12; p <= 12; p += 4) {
+        if (Math.abs(p) < 3) continue;
+        dyn.arch(p, 0, floorZ + 0.16, 4.4, 0.45, floorZ + 1.45, floorZ + 2.05, 0.35, [92, 98, 112], { axis: 'y', atticH: 0.18, group: g });
+        dyn.arch(0, p, floorZ + 0.16, 4.4, 0.45, floorZ + 1.45, floorZ + 2.05, 0.35, [92, 98, 112], { axis: 'x', atticH: 0.18, group: g });
+      }
+      // Pozo central iluminado (Intercambiador Metro)
+      dyn.cylinder(0, 0, floorZ, liftZ - 1.0, 0.55, 0.55, 10, [118, 214, 255], { mat: MAT_EMISSIVE, param: 0.62, group: g });
+      // Dos trenes de Metro animados circulando con faros y ventanas luminosas!
+      const u1 = ((time * 0.24) % 1);
+      const tx = -half + 3.2 + u1 * (half * 2 - 6.4);
+      const u2 = ((time * 0.20 + 0.45) % 1);
+      const ty = half - 3.2 - u2 * (half * 2 - 6.4);
+      // Tren Línea 1 (eje X)
+      dyn.box(tx - 2.6, -0.62, floorZ + 0.22, tx + 2.6, 0.62, floorZ + 1.25, [224, 58, 56], { mat: MAT_ACTOR, group: g });
+      dyn.box(tx - 2.3, -0.65, floorZ + 0.65, tx + 2.3, 0.65, floorZ + 1.05, [255, 244, 198], { mat: MAT_EMISSIVE, param: 0.92, group: g });
+      dyn.addLight(tx + 2.8, 0, floorZ + 0.8, 10.5, [255, 232, 162], 1.55);
+      // Tren Línea 2 (eje Y)
+      dyn.box(-0.62, ty - 2.6, floorZ + 0.22, 0.62, ty + 2.6, floorZ + 1.25, [42, 128, 218], { mat: MAT_ACTOR, group: g });
+      dyn.box(-0.65, ty - 2.3, floorZ + 0.65, 0.65, ty + 2.3, floorZ + 1.05, [218, 244, 255], { mat: MAT_EMISSIVE, param: 0.92, group: g });
+      dyn.addLight(0, ty - 2.8, floorZ + 0.8, 10.5, [156, 224, 255], 1.55);
+      dyn.addLight(0, 0, floorZ + 1.8, 16.0, [255, 224, 152], 1.25);
+      return;
+    }
+
+    // SUBSUELO HISTÓRICO / KÁRSTICO / ROMANO: galerías abovedadas de piedra + río/acuífero turquesa + antorchas!
+    const floorZ = zBot + 2.36;
+    dyn.box(-half + rim, -half + rim, floorZ - 0.08, half - rim, half - rim, floorZ + 0.14, [38, 154, 182], { mat: MAT_WATER, group: 251 });
+    // Galería arqueológica abovedada de piedra dorada cruzando el subsuelo
+    for (let p = -10; p <= 10; p += 5) {
+      dyn.arch(p, -4.5, floorZ + 0.14, 4.2, 1.35, floorZ + 1.35, floorZ + 2.05, 0.45, [196, 174, 136], { axis: 'y', atticH: 0.22, group: g });
+      dyn.arch(p,  4.5, floorZ + 0.14, 4.2, 1.35, floorZ + 1.35, floorZ + 2.05, 0.45, [196, 174, 136], { axis: 'y', atticH: 0.22, group: g });
+    }
+    // Pasarela central de sillares romanos con antorchas doradas
+    dyn.box(-half + rim, -1.25, floorZ + 0.12, half - rim, 1.25, floorZ + 0.45, [188, 168, 134], { mat: MAT_STONE, group: g });
+    for (const tx of [-9, -3, 3, 9]) {
+      dyn.box(tx - 0.16, -0.16, floorZ + 0.45, tx + 0.16, 0.16, floorZ + 1.25, [255, 206, 98], { mat: MAT_EMISSIVE, param: 0.92, group: g });
+    }
+    dyn.cylinder(0, 0, floorZ + 0.45, liftZ - 1.0, 0.42, 0.42, 10, [138, 228, 248], { mat: MAT_EMISSIVE, param: 0.55, group: g });
+    dyn.addLight(0, 0, floorZ + 1.8, 18.0, [255, 206, 126], 1.45);
+    dyn.addLight(-8, 0, floorZ + 1.6, 12.0, [118, 224, 248], 1.15);
+    dyn.addLight( 8, 0, floorZ + 1.6, 12.0, [118, 224, 248], 1.15);
+  }
+
+  /**
+   * Construye un VoxelMeshBuilder completo con toda la geometría actual en escena
+   * (Ciudad 3×3, Mezcla 3×3/4×4 o Cubo de Rubik 3×3×3 con su rotación exacta) listo para exportar a .STL o .GLB!
+   */
+  buildExportGeometry(mode = 'city', time = 0) {
+    const out = new VoxelMeshBuilder(65536);
+    if (mode === 'rubik' || mode === 'rubik-loop') {
+      // Exportar los 26 cubies + núcleo + las 54 pegatinas arquitectónicas en sus matrices 3D exactas!
+      const bobZ = 0;
+      out.box(-10.5, -10.5, -10.5, 10.5, 10.5, 10.5, [18, 21, 30], { mat: MAT_METAL, group: 1 });
+      const mulMat = (m, v) => [
+        m[0] * v[0] + m[3] * v[1] + m[6] * v[2],
+        m[1] * v[0] + m[4] * v[1] + m[7] * v[2],
+        m[2] * v[0] + m[5] * v[1] + m[8] * v[2],
+      ];
+      for (const c of this.rubik.cubies) {
+        const cx = c.pos[0] * RUBIK_PITCH;
+        const cy = c.pos[1] * RUBIK_PITCH;
+        const cz = c.pos[2] * RUBIK_PITCH + bobZ;
+        const r = c.rot;
+        const cubieMat = new Float32Array([
+          r[0], r[1], r[2], 0,
+          r[3], r[4], r[5], 0,
+          r[6], r[7], r[8], 0,
+          cx, cy, cz, 1,
+        ]);
+        out.setTransform(cubieMat);
+        out.box(-6.12, -6.12, -6.12, 6.12, 6.12, 6.12, [24, 28, 38], { mat: MAT_METAL, group: 1 });
+        for (const st of c.stickers) {
+          const wU = mulMat(r, st.U);
+          const wV = mulMat(r, st.V);
+          const wN = mulMat(r, st.N);
+          const ox = cx + wN[0] * RUBIK_STICKER_DIST;
+          const oy = cy + wN[1] * RUBIK_STICKER_DIST;
+          const oz = cz + wN[2] * RUBIK_STICKER_DIST;
+          const stMat = new Float32Array([
+            wU[0], wU[1], wU[2], 0,
+            wV[0], wV[1], wV[2], 0,
+            wN[0], wN[1], wN[2], 0,
+            ox, oy, oz, 1,
+          ]);
+          out.setTransform(stMat);
+          st.tm.def.build(out);
+        }
+      }
+      out.setTransform(null);
+      return out;
+    }
+
+    const isMix = mode === 'mix' || mode === 'mix-reel';
+    const isMega4 = isMix && this.mixGridSize === 4;
+    let tileEntries;
+    if (isMix) {
+      const slotDefs = isMega4 ? MIX_SLOTS_4X4 : MIX_SLOTS;
+      tileEntries = slotDefs.map((slot, i) => ({
+        slot,
+        tm: this._resolveTileMesh(this.mixKeys[i] || 'madrid:sol'),
+        prevTm: this._resolveTileMesh(this.mixKeys[i] || 'madrid:sol'),
+      }));
+    } else {
+      const entry = this._getOrBuildCity(this.city.id);
+      tileEntries = entry.tileMeshes.map(tm => ({ slot: tm.def, tm }));
+    }
+    const liftZ = this.xrayProgress * 6.8;
+    const draws = this._computeTileDraws(12.0, tileEntries, this.assembleValue, this.explodeGap, null);
+    for (const d of draws) {
+      if (!d.visible) continue;
+      const mat = new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        d.offset[0], d.offset[1], d.offset[2] + liftZ, 1,
+      ]);
+      out.setTransform(mat);
+      d.tm.def.build(out);
+    }
+    out.setTransform(null);
+    if (this.xrayProgress > 0.05) {
+      this._buildUndergroundDiorama(out, isMix ? 'madrid' : this.city.id, isMega4, time, liftZ);
+    }
+    return out;
   }
 
   /**
@@ -284,6 +523,7 @@ export class ModularCityWorld {
     const k = Math.min(1, dt * 2.4);
     this.assembleValue = lerp(this.assembleValue, targetAssemble, k);
     this.explodeGap = lerp(this.explodeGap, targetGap, Math.min(1, dt * 4.5));
+    this.xrayProgress = lerp(this.xrayProgress, this.xrayActive ? 1.0 : 0.0, Math.min(1, dt * 4.2));
 
     const is4 = isMix && this.mixGridSize === 4;
     let tx = 0, ty = 0, tz = 1.35;
@@ -379,163 +619,159 @@ export class ModularCityWorld {
   }
 
   /**
-   * REEL v7.0 (30,0 s): Cubo de Rubik 3×3×3 (Gancho 0–5.6 s) + Ronda + Salamanca + Málaga + Mérida
-   * + Cubo 6 Climas (Día/Noche/Nieve) + Mapa 18 Ciudades + Clímax Nocturno Auto-Solve & Fuegos!
+   * REEL v10.0 (20,0 s · Castellano · Maqueta Ultra HD):
+   * - Acto 0 (0.0–4.0 s): Gancho inmediato Cortina Split PIXEL RETRO -> ULTRA HD 1080p sobre Cádiz
+   * - Acto 1 (4.0–7.4 s): Nuevas ciudades Ultra HD — Cuenca (Dron + Tilt-Shift) y Alicante
+   * - Acto 2 (7.4–10.6 s): Modo Subsuelo / Corte Geológico 3D — Metro vivo bajo Madrid + Magma bajo el Teide
+   * - Acto 3 (10.6–13.4 s): Paseo a Pie de Calle 1.ª persona — Catedral de vidrieras de León de noche
+   * - Acto 4 (13.4–15.6 s): Mapa interactivo de 24 ciudades (4 Cubos completos)
+   * - Acto 5 (15.6–20.0 s): Cubo de Rubik #4 Ultra HD girando con gravedad local + Tarjeta final
    */
   getReelState(reelTime) {
     const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    /* ==================== ACTO 0: GANCHO CUBO DE RUBIK 3×3×3 EN ESTUDIO (0.0 – 5.6 s) ==================== */
-    if (t < 5.6) {
-      const u = t / 5.6;
+    /* ==================== ACTO 0: CORTINA SPLIT PIXEL -> ULTRA HD SOBRE CÁDIZ (0.0 – 4.0 s) ==================== */
+    if (t < 4.0) {
+      const u = t / 4.0;
       const eu = smoothstep(u);
-      // 3 giros en vivo + micro-pausa + Auto-Solve en cámara rápida!
-      const introMoves = [
-        { t0: 0.55, dur: 0.62, axis: 'z', layer:  1, dir: -1 },
-        { t0: 1.40, dur: 0.62, axis: 'x', layer:  1, dir: -1 },
-        { t0: 2.25, dur: 0.62, axis: 'y', layer:  1, dir: -1 },
-        { t0: 3.35, dur: 0.45, axis: 'y', layer:  1, dir:  1 },
-        { t0: 3.90, dur: 0.45, axis: 'x', layer:  1, dir:  1 },
-        { t0: 4.45, dur: 0.45, axis: 'z', layer:  1, dir:  1 },
-      ];
+      // Barrido hipnótico: empieza mostrando Pixel (0.86), barre a Ultra HD (0.12) y vuelve a 0.50!
+      let sx;
+      if (u < 0.56) {
+        sx = lerp(0.86, 0.12, smoothstep(u / 0.56));
+      } else {
+        sx = lerp(0.12, 0.52, smoothstep((u - 0.56) / 0.44));
+      }
       return {
-        isRubik: true,
-        rubikPreset: 'nuevas',
-        rubikMoves: introMoves,
-        rubikTime: t,
-        plaqueText: 'SPAIN RUBIK CUBE · 6 CITIES · 54 MODULAR TILES',
-        cityId: 'ronda', assemble: 1.0, gap: 0.0, styleId: 'estudio', todHour: null, weather: 'clear', fireworks: false,
-        target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
-        dist: lerp(124.0, 108.0, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.16 + eu * 0.56,
-        pitch: lerp(0.48, 0.38, Math.sin(eu * Math.PI)),
-        caption: t < 3.2 ? '18 SPANISH CITIES · LIVE GRAVITY RUBIK CUBE' : 'DRAG ANY FACE TO TWIST · PURE WEBGL2 · ZERO LIBS',
+        cityId: 'cadiz', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: null, weather: 'clear', fireworks: false,
+        target: [0.0, 0.0, 1.4], halfH: lerp(17.6, 16.4, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.16 + eu * 0.20, pitch: 0.56, perspective: false,
+        splitX: sx,
+        plaqueText: 'CÁDIZ · MAQUETA ULTRA HD 1080p',
+        caption: 'DE PIXEL ART A MAQUETA ULTRA HD · EN VIVO',
         endCard: false,
       };
     }
 
-    /* ==================== ACTO 1: RONDA — PUENTE NUEVO & EL TAJO (5.6 – 8.8 s) ==================== */
-    if (t < 8.8) {
-      const u = (t - 5.6) / 3.2;
+    /* ==================== ACTO 1A: CUENCA DRON + TILT-SHIFT (4.0 – 5.8 s) ==================== */
+    if (t < 5.8) {
+      const u = (t - 4.0) / 1.8;
       const eu = smoothstep(u);
       return {
-        cityId: 'ronda', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.4, 18.4, eu), weather: 'clear', fireworks: false,
-        target: [0.0, 0.0, lerp(2.8, 1.8, eu)], halfH: lerp(9.8, 17.6, Math.min(1, eu * 1.35)),
-        yaw: baseYaw - 1.65 + eu * 0.26, pitch: 0.56, perspective: false,
-        caption: 'NEW CITY #15 · RONDA · PUENTE NUEVO & EL TAJO GORGE', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 2: SALAMANCA — PIEDRA DORADA & CASA LIS (8.8 – 12.0 s) ==================== */
-    if (t < 12.0) {
-      const u = (t - 8.8) / 3.2;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'salamanca', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.8, 19.6, eu), weather: 'clear', fireworks: false,
-        target: [lerp(0.0, -4.5, eu), lerp(0.0, 4.5, eu), lerp(2.2, 1.8, eu)], halfH: lerp(8.8, 17.6, Math.min(1, eu * 1.4)),
-        yaw: baseYaw + 0.08 - eu * 0.22, pitch: 0.54, perspective: false,
-        caption: 'NEW CITY #16 · SALAMANCA · GOLDEN SANDSTONE & CASA LIS', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 3: MÁLAGA — ALCAZABA & CUBO POMPIDOU (12.0 – 15.2 s) ==================== */
-    if (t < 15.2) {
-      const u = (t - 12.0) / 3.2;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'malaga', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: 15.4, weather: 'clear', fireworks: false,
-        target: [lerp(0.0, 2.4, eu), lerp(10.0, 2.0, eu), lerp(2.6, 3.6, eu)], halfH: 15.0,
-        perspective: true, fov: 45 * Math.PI / 180, dist: lerp(15.5, 19.2, eu),
-        yaw: baseYaw + 0.24 - eu * 0.56, pitch: 0.28,
-        caption: 'NEW CITY #17 · MÁLAGA · POMPIDOU CUBE & ALCAZABA', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 4: MÉRIDA — TEATRO ROMANO & MILAGROS (15.2 – 18.4 s) ==================== */
-    if (t < 18.4) {
-      const u = (t - 15.2) / 3.2;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'merida', assemble: clamp(u * 1.65, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.6, 20.4, eu), weather: 'clear', fireworks: false,
-        target: [0.0, lerp(0.0, -4.2, eu), lerp(2.4, 2.2, eu)], halfH: lerp(9.0, 17.6, Math.min(1, eu * 1.4)),
-        yaw: baseYaw - 0.10 + eu * 0.26, pitch: 0.54, perspective: false,
-        caption: 'NEW CITY #18 · MÉRIDA · ROMAN THEATER & STORK AQUEDUCT', endCard: false,
-      };
-    }
-
-    /* ==================== ACTO 5: CUBO 6 CLIMAS (DÍA + NOCHE + NIEVE INVIERNO!) (18.4 – 23.2 s) ==================== */
-    if (t < 23.2) {
-      const lt = t - 18.4;
-      const u = lt / 4.8;
-      const eu = smoothstep(u);
-      const isSnowBeat = lt >= 2.8;
-      const climaMoves = [
-        { t0: 0.30, dur: 0.65, axis: 'x', layer:  1, dir: -1 },
-        { t0: 1.25, dur: 0.65, axis: 'z', layer:  1, dir:  1 },
-        { t0: 2.30, dur: 0.65, axis: 'y', layer:  1, dir: -1 },
-        { t0: 3.35, dur: 0.65, axis: 'z', layer: -1, dir:  1 },
-      ];
-      return {
-        isRubik: true,
-        rubikPreset: 'climas',
-        rubikMoves: climaMoves,
-        rubikTime: lt,
-        plaqueText: isSnowBeat ? 'WINTER SNOW SHADER · LIVE ON ALL 6 FACES' : '6-CLIMATE RUBIK CUBE · DAY · NIGHT · WINTER SNOW',
-        cityId: 'ronda', assemble: 1.0, gap: 0.0,
-        styleId: isSnowBeat ? 'sol-agosto' : 'estudio',
-        todHour: null,
-        weather: isSnowBeat ? 'snow' : 'clear',
-        fireworks: false,
-        target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
-        dist: lerp(120.0, 110.0, eu),
-        yaw: baseYaw - 0.16 + eu * 0.50,
-        pitch: lerp(0.46, 0.38, eu),
-        caption: isSnowBeat ? 'REAL-TIME LOCAL-SPACE SNOW ON ALL 18 CITIES' : 'TWIST NIGHT & WINTER TILES ONTO SUNNY FACES',
+        cityId: 'cuenca', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.6, 18.6, eu), weather: 'clear', fireworks: false,
+        target: [-1.2, -1.5, 5.2], halfH: 16.0,
+        perspective: true, fov: 44 * Math.PI / 180, dist: lerp(15.6, 14.0, eu),
+        yaw: 0.48 + eu * 0.26, pitch: lerp(0.24, 0.28, eu),
+        tiltShift: 0.85,
+        plaqueText: 'CUENCA · CASAS COLGADAS Y PUENTE SAN PABLO',
+        caption: '6 CIUDADES NUEVAS · CUENCA EN MODO DRON',
         endCard: false,
       };
     }
 
-    /* ==================== ACTO 6: MAPA INTERACTIVO 18 CIUDADES (23.2 – 25.4 s) ==================== */
-    if (t < 25.4) {
-      const lt = t - 23.2;
-      const mapProgress = clamp(lt / 1.55, 0, 1);
-      const activePin = lt > 1.75 ? 'merida' : lt > 1.45 ? 'malaga' : lt > 1.15 ? 'salamanca' : lt > 0.85 ? 'ronda' : null;
+    /* ==================== ACTO 1B: ALICANTE ULTRA HD (5.8 – 7.4 s) ==================== */
+    if (t < 7.4) {
+      const u = (t - 5.8) / 1.6;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'alicante', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: null, weather: 'clear', fireworks: false,
+        target: [0.0, 0.0, 1.5], halfH: lerp(17.6, 16.8, eu),
+        yaw: baseYaw - 0.20 + eu * 0.28, pitch: 0.56, perspective: false,
+        plaqueText: 'ALICANTE · CASTILLO, EXPLANADA Y TABARCA',
+        caption: 'SOMBRAS SUAVES · SSAO · REFLEJOS EN TIEMPO REAL',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 2A: MODO SUBSUELO — METRO VIVO BAJO MADRID (7.4 – 9.2 s) ==================== */
+    if (t < 9.2) {
+      const u = (t - 7.4) / 1.8;
+      const eu = smoothstep(u);
+      const xProg = smoothstep(clamp(u / 0.42, 0, 1));
+      return {
+        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: null, weather: 'clear', fireworks: false,
+        target: [0.0, 0.0, 1.35], halfH: 17.6,
+        yaw: baseYaw - 0.06 + eu * 0.24, pitch: 0.46, perspective: false,
+        xrayProgress: xProg,
+        plaqueText: 'MADRID · MODO SUBSUELO (METRO VIVO)',
+        caption: 'NUEVO MODO SUBSUELO · TRENES DE METRO BAJO LA CIUDAD',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 2B: MODO SUBSUELO — MAGMA BAJO EL TEIDE (9.2 – 10.6 s) ==================== */
+    if (t < 10.6) {
+      const u = (t - 9.2) / 1.4;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'tenerife', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: null, weather: 'clear', fireworks: false,
+        target: [0.0, 0.0, 1.35], halfH: 17.6,
+        yaw: baseYaw - 0.14 + eu * 0.24, pitch: 0.46, perspective: false,
+        xrayProgress: 1.0,
+        plaqueText: 'TENERIFE · CORTE GEOLÓGICO DEL TEIDE',
+        caption: 'CÁMARA MAGMÁTICA Y LAVA BAJO EL TEIDE',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 3: PASEO A PIE DE CALLE 1.ª PERSONA — LEÓN (10.6 – 13.4 s) ==================== */
+    if (t < 13.4) {
+      const u = (t - 10.6) / 2.8;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'leon', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: null, weather: 'clear', fireworks: false,
+        target: [0, 0, 2.0], halfH: 16.0, yaw: 1.57, pitch: 0.22, perspective: true,
+        walkState: {
+          pos: [lerp(-10.8, -6.9, eu), lerp(-1.2, 0.1, eu), 1.35],
+          yaw: lerp(1.42, 1.57, eu),
+          pitch: lerp(0.14, 0.28, eu),
+        },
+        plaqueText: 'LEÓN · PASEO A PIE DE CALLE (1.ª PERSONA)',
+        caption: 'CAMINA POR LAS CALLES CON WASD · CATEDRAL DE LEÓN',
+        endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 4: MAPA INTERACTIVO 24 CIUDADES (13.4 – 15.6 s) ==================== */
+    if (t < 15.6) {
+      const lt = t - 13.4;
+      const mapProgress = clamp(lt / 1.45, 0, 1);
+      const activePin = lt > 1.85 ? 'caceres' : lt > 1.55 ? 'leon' : lt > 1.25 ? 'alicante' : lt > 0.95 ? 'oviedo' : lt > 0.65 ? 'cadiz' : 'cuenca';
       return {
         mapIntro: true,
         mapProgress,
         mapActiveCity: activePin,
-        cityId: 'ronda', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: 18.2, weather: 'clear', fireworks: false,
+        cityId: 'cuenca', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: null, weather: 'clear', fireworks: false,
         target: [0, 0, 2.0], halfH: 17.6, yaw: baseYaw, pitch: 0.56, perspective: false,
         caption: null, endCard: false,
       };
     }
 
-    /* ==================== ACTO 7: CLÍMAX NOCTURNO CUBO + FUEGOS + END CARD (25.4 – 30.0 s) ==================== */
-    const lt = t - 25.4;
-    const u = lt / 4.6;
+    /* ==================== ACTO 5: CUBO RUBIK #4 ULTRA HD + CIERRE (15.6 – 20.0 s) ==================== */
+    const lt = t - 15.6;
+    const u = lt / 4.4;
     const eu = smoothstep(u);
     const finaleMoves = [
-      { t0: 0.15, dur: 0.52, axis: 'z', layer:  1, dir: -1 },
-      { t0: 0.78, dur: 0.52, axis: 'x', layer:  1, dir:  1 },
-      { t0: 1.45, dur: 0.44, axis: 'x', layer:  1, dir: -1 },
-      { t0: 1.98, dur: 0.44, axis: 'z', layer:  1, dir:  1 },
+      { t0: 0.18, dur: 0.50, axis: 'z', layer:  1, dir: -1 },
+      { t0: 0.80, dur: 0.50, axis: 'x', layer:  1, dir: -1 },
+      { t0: 1.48, dur: 0.44, axis: 'x', layer:  1, dir:  1 },
+      { t0: 2.00, dur: 0.44, axis: 'z', layer:  1, dir:  1 },
     ];
     return {
       isRubik: true,
-      rubikPreset: 'clasicos',
+      rubikPreset: 'nuevas',
       rubikMoves: finaleMoves,
       rubikTime: lt,
-      plaqueText: 'VOXEL STUDIO 8.0 · 18 CIUDADES · GRAVEDAD LOCAL',
-      cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: null, weather: 'clear', fireworks: true,
+      plaqueText: 'CUBO #4 · 24 CIUDADES · EXPORTA .STL Y .GLB',
+      cityId: 'cuenca', assemble: 1.0, gap: 0.0, styleId: 'estudio', todHour: null, weather: 'clear', fireworks: false,
       target: [0, 0, 0.5], halfH: 34.0, perspective: true, fov: 36 * Math.PI / 180,
-      dist: lerp(114.0, 126.0, eu),
-      yaw: baseYaw - 0.14 + eu * 0.64,
-      pitch: lerp(0.44, 0.48, eu),
-      caption: t < 27.9 ? 'DAILY SPAIN CUBE · TOUCH TWIST · NATIVE 9:16' : null,
-      endCard: t >= 27.9,
-      endTitle: 'VOXEL STUDIO 8.0 · SPAIN RUBIK CUBE',
-      endSub: '18 CITIES · LIVE 6-FACE GRAVITY · TOUCH TWIST · MIT',
+      dist: lerp(120.0, 108.0, Math.sin(eu * Math.PI)),
+      yaw: baseYaw - 0.14 + eu * 0.58,
+      pitch: lerp(0.46, 0.38, Math.sin(eu * Math.PI)),
+      caption: t < 18.2 ? '4 CUBOS COMPLETOS · EXPORTA A .STL (3D) Y .GLB' : null,
+      endCard: t >= 18.2,
+      endTitle: 'VOXEL STUDIO 10 · MAQUETA ULTRA HD',
+      endSub: '24 CIUDADES · 4 CUBOS · SUBSUELO · PASEO · MIT',
     };
   }
 
@@ -698,7 +934,14 @@ export class ModularCityWorld {
     zoomBias = 1.0,
     orbit = false,
     demo = true,
+    smoothMode = true,
+    tiltShift = 0.0,
+    splitX = -1.0,
+    xray = false,
+    walk = false,
   }) {
+    this.xrayActive = !!(xray && mode !== 'rubik' && mode !== 'rubik-loop');
+    this.walkActive = !!(walk && (mode === 'city' || mode === 'mix'));
     let isMix = mode === 'mix' || mode === 'mix-reel';
     let isRubik = mode === 'rubik' || mode === 'rubik-loop';
     let isMega4 = isMix && this.mixGridSize === 4;
@@ -774,6 +1017,23 @@ export class ModularCityWorld {
       perspective = !!reelMeta.perspective;
       if (reelMeta.fov) fov = reelMeta.fov;
       if (reelMeta.dist) dist = reelMeta.dist;
+      if (reelMeta.splitX !== undefined) splitX = reelMeta.splitX;
+      if (reelMeta.tiltShift !== undefined) tiltShift = reelMeta.tiltShift;
+      if (reelMeta.xrayProgress !== undefined) {
+        this.xrayProgress = reelMeta.xrayProgress;
+        this.xrayActive = reelMeta.xrayProgress > 0.01;
+      } else {
+        this.xrayProgress = 0.0;
+        this.xrayActive = false;
+      }
+      if (reelMeta.walkState) {
+        this.walkActive = true;
+        this.walkPos = reelMeta.walkState.pos.slice();
+        this.walkYaw = reelMeta.walkState.yaw;
+        this.walkPitch = reelMeta.walkState.pitch;
+      } else {
+        this.walkActive = false;
+      }
     } else if (mode === 'mix-reel') {
       reelMeta = this.getMixReelState(reelTime);
       isMix = true;
@@ -834,12 +1094,18 @@ export class ModularCityWorld {
       }
 
       const draws = this._computeTileDraws(12.0, tileEntries, assemble, gap, isMix ? mixSwaps : null);
+      const liftZ = this.xrayProgress * 6.8;
 
       for (const d of draws) {
-        staticDraws.push({ mesh: d.tm.mesh, offset: d.offset, visible: d.visible });
+        const off = [d.offset[0], d.offset[1], d.offset[2] + liftZ];
+        staticDraws.push({ mesh: d.tm.mesh, offset: off, visible: d.visible });
         if (d.visible && d.tm.def.anim) {
-          d.tm.def.anim(this.dynBuilder, d.offset[0], d.offset[1], d.offset[2], time, this.actionBoost, env);
+          d.tm.def.anim(this.dynBuilder, off[0], off[1], off[2], time, this.actionBoost, env);
         }
+      }
+
+      if (this.xrayProgress > 0.02) {
+        this._buildUndergroundDiorama(this.dynBuilder, isMix ? 'madrid' : activeCity.id, isMega4, time, liftZ);
       }
 
       if (!isMix && gap < 0.25 && activeCity.animateCrossTile) {
@@ -874,8 +1140,26 @@ export class ModularCityWorld {
       }
     }
 
-    const camObj = { yaw, pitch, target, orthoHalfH: halfH, perspective, fov, dist };
-    this.lastCamera = { yaw, pitch, target: target.slice(), orthoHalfH: halfH, perspective, fov, dist };
+    let camObj = { yaw, pitch, target, orthoHalfH: halfH, perspective, fov, dist };
+    if (this.xrayProgress > 0.02 && !this.walkActive && !isRubik) {
+      target = [target[0], target[1], target[2] + this.xrayProgress * 1.4];
+      halfH = halfH * (1 + this.xrayProgress * 0.14);
+      camObj = { yaw, pitch, target, orthoHalfH: halfH, perspective, fov, dist: dist * (1 + this.xrayProgress * 0.14) };
+    }
+    if (this.walkActive && !isRubik && mode !== 'mix-reel') {
+      const wYaw = this.walkYaw;
+      const wPitch = clamp(this.walkPitch, -0.45, 0.72);
+      const liftZ = this.xrayProgress * 6.8;
+      const eyePos = [this.walkPos[0], this.walkPos[1], this.walkPos[2] + liftZ];
+      const cosP = Math.cos(wPitch);
+      const lookTarget = [
+        eyePos[0] + Math.sin(wYaw) * cosP * 8.0,
+        eyePos[1] + Math.cos(wYaw) * cosP * 8.0,
+        eyePos[2] + Math.sin(wPitch) * 8.0,
+      ];
+      camObj = { yaw: wYaw, pitch: wPitch, target: lookTarget, eyePos, lookTarget, orthoHalfH: halfH, perspective: true, fov: 62 * Math.PI / 180, dist: 8.0 };
+    }
+    this.lastCamera = { yaw: camObj.yaw, pitch: camObj.pitch, target: camObj.target.slice(), orthoHalfH: halfH, perspective: camObj.perspective, fov: camObj.fov, dist: camObj.dist };
 
     this.engine.render({
       camera: camObj,
@@ -888,6 +1172,9 @@ export class ModularCityWorld {
       mistBoost,
       shadowExtent: isRubik ? 42 : isMega4 ? 42 : 30,
       isCube: isRubik,
+      smoothMode,
+      tiltShift: this.walkActive ? 0.0 : tiltShift,
+      splitX,
     });
 
     return {
